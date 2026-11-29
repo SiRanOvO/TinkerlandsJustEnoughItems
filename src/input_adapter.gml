@@ -129,6 +129,18 @@ function JEI_SearchCursorInput(_s, _input) {
     JEI_BlockEditingKeys();
 }
 
+function JEI_InventoryPressed() {
+    return variable_global_exists("__K_INVENTORY_PRESSED") && variable_global_get("__K_INVENTORY_PRESSED");
+}
+
+function JEI_CloseInventory(_s) {
+    var _close = JEI_Runtime().closeInventory;
+    _close();
+    JEI_SyncInventory(_s, false);
+    JEI_UpdatePause(_s, false, true, false);
+    JEI_BlockEditingKeys();
+}
+
 function JEI_Keyboard(_s, _input, _l) {
     if (!_input.focused) { if (_s.searchFocused) JEI_StopSearch(_s); _s.binding = ""; return; }
     if (_s.binding != "") {
@@ -164,8 +176,9 @@ function JEI_Keyboard(_s, _input, _l) {
         return;
     }
     if (_s.configOpen) {
-        JEI_BlockEditingKeys();
         if (JEI_KeyPressed(_input, vk_escape)) { _s.configOpen = false; JEI_ConsumeKey(vk_escape); }
+        else if (JEI_InventoryPressed()) JEI_CloseInventory(_s);
+        else JEI_BlockEditingKeys();
         return;
     }
     if (JEI_KeyAction(_s, "overlay", _input)) {
@@ -176,11 +189,10 @@ function JEI_Keyboard(_s, _input, _l) {
         JEI_ConsumeKey(_s.settings.bindings.overlay.key); return;
     }
     if (_s.open && JEI_KeyPressed(_input, vk_escape) && _s.detailOpen) { _s.detailOpen = false; JEI_ConsumeKey(vk_escape); return; }
-    if (_s.pauseOwned && (JEI_KeyPressed(_input, vk_escape) || variable_global_exists("__K_INVENTORY_PRESSED") && variable_global_get("__K_INVENTORY_PRESSED"))) {
-        var _close = JEI_Runtime().closeInventory; _close();
-        JEI_SyncInventory(_s, false); JEI_UpdatePause(_s, false, true, false);
+    if (_s.pauseOwned && (JEI_KeyPressed(_input, vk_escape) || JEI_InventoryPressed())) {
         if (JEI_KeyPressed(_input, vk_escape)) keyboard_clear(vk_escape);
-        JEI_BlockEditingKeys(); return;
+        JEI_CloseInventory(_s);
+        return;
     }
     if (!_s.open) return;
     if (JEI_KeyAction(_s, "search", _input)) {
@@ -198,7 +210,7 @@ function JEI_Keyboard(_s, _input, _l) {
     } else if (JEI_KeyAction(_s, "previous", _input) || JEI_KeyAction(_s, "next", _input)) {
         var _prev = JEI_KeyAction(_s, "previous", _input); var _delta = _prev ? -1 : 1;
         if (_s.detailOpen && JEI_Hit(_l.popup, _input.x, _input.y)) JEI_ChangeDetailPage(_s, _l, _delta);
-        else _s.page = clamp(_s.page + _delta, 0, _l.pages - 1);
+        else _s.page = JEI_PageIndex(_s.page, _delta, _l.pages);
         JEI_ConsumeKey(_prev ? _s.settings.bindings.previous.key : _s.settings.bindings.next.key);
     }
 }

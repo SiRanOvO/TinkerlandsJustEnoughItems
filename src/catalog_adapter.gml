@@ -79,7 +79,11 @@ function JEI_DefaultItemPolicy(_s, _id, _row) {
     if (JEI_IsBlueprint(_id)) {
         var _recipe = JEI_BlueprintRecipe(_id);
         var _output = JEI_NativeItemIndex(_recipe[2]);
-        return JEI_DefaultItemPolicy(_s, _output, JEI_ItemRow(_output));
+        var _reason = JEI_DefaultItemPolicy(_s, _output, JEI_ItemRow(_output));
+        if (_reason != "") return _reason;
+        // A native recipe row does not establish that a blueprint item is distributed.
+        if (JEI_Number(_recipe[0]) && array_length(JEI_Acquisitions(_s, _id)) == 0) return "blueprint_no_native_source";
+        return "";
     }
     var _key = string_lower(string(_row[1]));
     var _name = string_lower(string(_row[2]));
@@ -144,6 +148,29 @@ function JEI_ClassifyCatalog(_s) {
             _s.hiddenCount += 1;
         }
     }
+}
+
+function JEI_PublishBlueprintSources(_s) {
+    var _keys = variable_struct_get_names(_s.acquisitions);
+    var _changed = false;
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        var _key = _keys[_i];
+        if (!variable_struct_exists(_s.development, _key) ||
+            variable_struct_get(_s.development, _key) != "blueprint_no_native_source") continue;
+        variable_struct_remove(_s.development, _key);
+        _s.hiddenCount -= 1;
+        var _doc = variable_struct_get(_s.searchDocs, _key);
+        _doc.hidden = false;
+        _changed = true;
+    }
+    if (!_changed) return;
+    _s.normalItems = [];
+    for (var _i = 0; _i < array_length(_s.items); _i++) {
+        var _id = _s.items[_i];
+        if (!JEI_DevelopmentItem(_s, _id)) array_push(_s.normalItems, _id);
+    }
+    _s.queryCache = {}; _s.queryCacheKeys = []; _s.searchJob = undefined; _s.filterQuery = undefined;
+    JEI_RequestSearch(_s);
 }
 
 function JEI_DevelopmentItem(_s, _id) { return variable_struct_exists(_s.development, string(_id)); }

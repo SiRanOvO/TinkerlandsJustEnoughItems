@@ -10,60 +10,63 @@ function JEI_Locale() {
 function JEI_Text(_key) {
     var _mode = JEI_Locale();
     var _text = {
-        title: ["Just Enough Items", "物品与合成", "物品與合成"],
-        drag: ["Drag title to move  |  J / Esc: close", "拖动标题栏移动  |  J / Esc 关闭", "拖動標題列移動  |  J / Esc 關閉"],
-        search: ["Search items...", "搜索物品…", "搜尋物品…"],
-        browse: ["Wheel / drag scrollbar  |  Click: recipe", "滚轮 / 拖动滚动条  |  点击查看合成", "滾動 / 拖動捲軸  |  點擊查看合成"],
-        cheat_hint: ["Left: +1  |  Shift+Left: stack  |  Right: recipe", "左键获取 1 个 | Shift+左键整组 | 右键看配方", "左鍵取得 1 個 | Shift+左鍵整組 | 右鍵看配方"],
-        cheat_off: ["Cheat: OFF", "作弊获取：关", "作弊取得：關"],
-        cheat_on: ["Cheat: ON", "作弊获取：开", "作弊取得：開"],
-        toggle: ["Ctrl + Left click: toggle cheat", "Ctrl+左键切换作弊获取", "Ctrl+左鍵切換作弊取得"],
-        select: ["Click an item to view its crafting path", "点击物品，查看合成来源", "點擊物品，查看合成來源"],
-        none: ["No crafting recipe", "暂无合成配方", "暫無合成配方"],
-        material: ["Acquire this material in the world", "此材料需在游戏中获取", "此材料需在遊戲中取得"],
-        acquisition: ["How to obtain", "获取途径", "取得來源"],
-        source_mob: ["Monster drop", "怪物掉落", "怪物掉落"],
-        source_hard: ["Monster drop - Hard difficulty", "怪物掉落 · 困难难度", "怪物掉落 · 困難難度"],
-        source_soul: ["Soul loot - special conditions", "灵魂掉落 · 特殊条件", "靈魂掉落 · 特殊條件"],
-        source_net: ["Catch with a bug net", "使用捕虫网捕获", "使用捕蟲網捕獲"],
-        source_shop: ["NPC shop / trade", "NPC 商店 / 交易", "NPC 商店 / 交易"],
-        source_quest: ["Quest reward", "任务奖励", "任務獎勵"],
-        source_contract: ["Contract reward", "契约奖励", "契約獎勵"],
-        source_fish: ["Fishing", "钓鱼", "釣魚"],
-        source_fish_chest: ["Fishing treasure", "钓鱼宝箱", "釣魚寶箱"],
-        source_chest: ["Chest loot - varies by location", "宝箱战利品 · 随地点变化", "寶箱戰利品 · 隨地點變化"],
-        source_harvest: ["Gather / dismantle", "采集 / 拆除", "採集 / 拆除"],
-        source_mine: ["Mine with a pickaxe", "使用镐开采", "使用鎬開採"],
-        source_chop: ["Chop with an axe", "使用斧砍伐", "使用斧砍伐"],
-        source_crop: ["Harvest crops", "收获作物", "收穫作物"],
-        source_break: ["Break scenery objects", "打破场景摆件", "打破場景擺件"],
-        source_container: ["World chest", "场景宝箱", "場景寶箱"],
-        source_object: ["World resource (pictured)", "环境资源", "环境资源"],
-        source_block: ["World block (pictured)", "场景方块（见左图）", "場景方塊（見左圖）"],
-        station: ["Station: ", "制作台：", "製作台："],
-        hand: ["By hand", "徒手制作", "徒手製作"],
-        cooking: ["Cooking", "烹饪", "烹飪"],
-        cube: ["Transmutation Cube", "转化方块", "轉化方塊"],
-        reforge_scroll: ["Reforge Scroll", "重铸卷轴", "重鑄卷軸"],
-        pattern: ["Cube layout - click ingredients", "魔方排列 · 点击材料查看来源", "魔方排列 · 點擊材料查看來源"],
-        totals: ["Total ingredients", "材料总量", "材料總量"],
-        config: ["JEI Settings", "JEI 配置", "JEI 設定"],
-        developer: ["Developer mode (If you don't know what this does, please leave it off)",
-            "开发者模式（如果你不知道这是做什么的，请不要打开它）",
-            "開發者模式（如果你不知道這是做什麼的，請不要打開它）"],
-        setting_off: ["OFF", "关", "關"],
-        setting_on: ["ON", "开", "開"],
-        recipe: ["Recipe ", "配方 ", "配方 "],
-        switch_recipe: [" (click to switch)", "（点击切换）", "（點擊切換）"],
-        ingredients: ["Ingredients", "所需材料", "所需材料"],
-        choose: ["Choose any one", "任选一种", "任選一種"],
-        path: ["Path: ", "来源：", "來源："],
-        loading: ["Loading...", "加载中…", "載入中…"],
-        empty: ["No matching items", "没有匹配物品", "沒有符合物品"],
-        count: [" items", " 个物品", " 個物品"],
-        output: ["Output", "成品", "成品"],
-        more: ["Wheel: more ingredients", "滚动查看更多材料", "滾動查看更多材料"],
-        hint: ["Left / Right click: crafting path", "左键 / 右键：查看合成来源", "左鍵 / 右鍵：查看合成來源"]
+        title: ["Just Enough Items", "物品与合成"],
+        drag: ["Drag title to move  |  J / Esc: close", "拖动标题栏移动  |  J / Esc 关闭"],
+        search: ["Search items...", "搜索物品…"],
+        browse: ["Wheel / drag scrollbar  |  Click: recipe", "滚轮 / 拖动滚动条  |  点击查看合成"],
+        cheat_hint: ["Left: +1  |  Shift+Left: stack  |  Right: recipe", "左键获取 1 个 | Shift+左键整组 | 右键看配方"],
+        cheat_off: ["Cheat: OFF", "作弊获取：关"],
+        cheat_on: ["Cheat: ON", "作弊获取：开"],
+        toggle: ["Ctrl + Left click: toggle cheat", "Ctrl+左键切换作弊获取"],
+        select: ["Click an item to view its crafting path", "点击物品，查看合成来源"],
+        none: ["No crafting recipe", "暂无合成配方"],
+        material: ["Acquire this material in the world", "此材料需在游戏中获取"],
+        acquisition: ["How to obtain", "取得方式"],
+        acquisition_unknown: ["No known way to obtain", "暂未发现获取方式"],
+        source_eclipse: ["Eclipse boss reward", "首领奖励"],
+        source_recycle: ["Recycling", "回收"],
+        source_open_item: ["Open item", "开启物品"],
+        source_starter: ["Character creation", "创建角色"],
+        source_mob: ["Monster drop", "怪物掉落"],
+        source_hard: ["Monster drop - Hard difficulty", "怪物掉落 · 困难难度"],
+        source_soul: ["Soul loot - special conditions", "灵魂掉落 · 特殊条件"],
+        source_net: ["Catch with a bug net", "使用捕虫网捕获"],
+        source_shop: ["NPC trade", "NPC交易"],
+        source_quest: ["Quest reward", "任务奖励"],
+        source_contract: ["Contract reward", "契约奖励"],
+        source_fish: ["Fishing", "钓鱼"],
+        source_fish_chest: ["Fishing treasure", "钓鱼宝箱"],
+        source_chest: ["Chest loot", "宝箱战利品"],
+        source_harvest: ["Digging", "挖掘"],
+        source_mine: ["Mining", "开采"],
+        source_chop: ["Chopping", "砍伐"],
+        source_crop: ["Harvest crops", "收获作物"],
+        source_break: ["Destruction", "摧毁"],
+        source_container: ["World chest", "环境宝箱"],
+        source_object: ["World resource (pictured)", "环境资源"],
+        source_block: ["World block", "环境方块"],
+        station: ["Station: ", "制作台："],
+        hand: ["By hand", "徒手制作"],
+        cooking: ["Cooking", "烹饪"],
+        cube: ["Transmutation Cube", "转化方块"],
+        reforge_scroll: ["Reforge Scroll", "重铸卷轴"],
+        pattern: ["Cube layout - click ingredients", "魔方排列 · 点击材料查看来源"],
+        totals: ["Total ingredients", "材料总量"],
+        config: ["JEI Settings", "JEI 配置"],
+        developer: ["Developer mode (If you don't know what this does, please leave it off)", "开发者模式（如果你不知道这是做什么的，请不要打开它）"],
+        setting_off: ["OFF", "关"],
+        setting_on: ["ON", "开"],
+        recipe: ["Recipe ", "配方 "],
+        switch_recipe: [" (click to switch)", "（点击切换）"],
+        ingredients: ["Ingredients", "所需材料"],
+        choose: ["Choose any one", "任选一种"],
+        path: ["Path: ", "来源："],
+        loading: ["Loading...", "加载中…"],
+        empty: ["No matching items", "没有匹配物品"],
+        count: [" items", " 个物品"],
+        output: ["Output", "成品"],
+        more: ["Wheel: more ingredients", "滚动查看更多材料"],
+        hint: ["Left / Right click: crafting path", "左键 / 右键：查看合成来源"]
     };
     if (variable_struct_exists(_text, _key)) return variable_struct_get(_text, _key)[_mode];
     return JEI_SettingsText(_key, _mode);
@@ -99,7 +102,8 @@ function JEI_Init(_s) {
     _s.tooltipCache = undefined;
     _s.settings = JEI_Settings();
     _s.configTab = 0;
-    _s.sourceCollapsed = {};
+    _s.sourceExpanded = {};
+    _s.sourceOffset = 0;
     _s.sourceEntries = undefined;
     _s.binding = "";
     _s.bindingNotice = "";
@@ -305,7 +309,8 @@ function JEI_Select(_s, _id, _mode = "recipes") {
     _s.detailOpen = true;
     _s.viewMode = _mode;
     _s.category = "";
-    _s.sourceCollapsed = {};
+    _s.sourceExpanded = {};
+    _s.sourceOffset = 0;
     _s.detailPage = 0;
     _s.variant = 0;
     _s.recipeScroll = 0;
@@ -387,22 +392,27 @@ function JEI_Fit(_text, _chars) {
     return string_copy(_text, 1, max(1, _chars - 2)) + "..";
 }
 
-function JEI_Icon(_id, _x, _y, _size) {
+function JEI_Icon(_id, _x, _y, _size, _blueprint = false) {
     var _row = JEI_ItemRow(_id);
     if (is_undefined(_row) || is_undefined(_row[5]) || !sprite_exists(_row[5])) return;
     var _sprite = _row[5];
-    JEI_SpriteIcon(_sprite, _x, _y, _size);
+    JEI_SpriteIcon(_sprite, _x, _y, _size, _blueprint);
 }
 
-function JEI_SpriteIcon(_sprite, _x, _y, _size) {
+function JEI_SpriteIcon(_sprite, _x, _y, _size, _blueprint = false) {
     if (is_undefined(_sprite) || !sprite_exists(_sprite)) return;
     var _w = sprite_get_width(_sprite);
     var _h = sprite_get_height(_sprite);
     var _scale = _size / max(_w, _h);
     var _ox = sprite_get_xoffset(_sprite);
     var _oy = sprite_get_yoffset(_sprite);
-    draw_sprite_ext(_sprite, 0, _x + (_ox - _w / 2) * _scale, _y + (_oy - _h / 2) * _scale,
-        _scale, _scale, 0, c_white, 1);
+    var _sx = _x + (_ox - _w / 2) * _scale;
+    var _sy = _y + (_oy - _h / 2) * _scale;
+    draw_sprite_ext(_sprite, 0, _sx, _sy, _scale, _scale, 0, c_white, 1);
+    if (_blueprint) {
+        var _badge = JEI_Runtime().drawBlueprintBadge;
+        if (!is_undefined(_badge)) _badge(_sx, _sy, _scale, _scale, 0, c_white, 1, _scale);
+    }
 }
 
 

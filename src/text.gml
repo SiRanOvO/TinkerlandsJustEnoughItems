@@ -1,20 +1,39 @@
-// Measure with the same Scribble font and scale conversion as native GUI.DrawText.
-function JEI_TextWidth(_text, _scale) {
-    var _a = JEI_Runtime(); var _measure = _a.textWidth; var _convert = _a.textScale;
-    var _fonts = variable_global_get("__FONTS");
-    return _measure("[" + _fonts.normalString + "]" + _text) * _convert(_scale);
+function JEI_UIFont(_text) {
+    if (JEI_Locale() != 1) return "";
+    var _font = "fontFusionHans";
+    if (!variable_global_exists("__JEI_UIGlyphText")) variable_global_set("__JEI_UIGlyphText", {});
+    var _cache = variable_global_get("__JEI_UIGlyphText");
+    if (!variable_struct_exists(_cache, _text)) {
+        var _ensure = JEI_Runtime().ensureFont;
+        if (!is_undefined(_ensure)) _ensure(_text, _font);
+        variable_struct_set(_cache, _text, true);
+    }
+    return _font;
 }
 
-function JEI_FitWidth(_text, _scale, _width) {
-    if (JEI_TextWidth(_text, _scale) <= _width) return _text;
-    while (string_length(_text) > 0 && JEI_TextWidth(_text + "..", _scale) > _width) _text = string_delete(_text, string_length(_text), 1);
+function JEI_InlineUI(_text) {
+    var _font = JEI_UIFont(_text);
+    return _font == "" ? _text : "[" + _font + "]" + _text + "[/font]";
+}
+
+// Measure with the same Scribble font and scale conversion as native GUI.DrawText.
+function JEI_TextWidth(_text, _scale, _font = "") {
+    var _a = JEI_Runtime(); var _measure = _a.textWidth; var _convert = _a.textScale;
+    var _fonts = variable_global_get("__FONTS");
+    if (_font == "") _font = _fonts.normalString;
+    return _measure("[" + _font + "]" + _text) * _convert(_scale);
+}
+
+function JEI_FitWidth(_text, _scale, _width, _font = "") {
+    if (JEI_TextWidth(_text, _scale, _font) <= _width) return _text;
+    while (string_length(_text) > 0 && JEI_TextWidth(_text + "..", _scale, _font) > _width) _text = string_delete(_text, string_length(_text), 1);
     return _text + "..";
 }
 
-function JEI_WrapText(_text, _scale, _width) {
+function JEI_WrapText(_text, _scale, _width, _font = "") {
     if (_text == "") return [];
     // Most labels fit on one line. Measure them once instead of measuring every prefix.
-    if (string_pos(chr(10), _text) == 0 && string_pos(chr(13), _text) == 0 && JEI_TextWidth(_text, _scale) <= _width) {
+    if (string_pos(chr(10), _text) == 0 && string_pos(chr(13), _text) == 0 && JEI_TextWidth(_text, _scale, _font) <= _width) {
         return [string_trim(_text)];
     }
     var _lines = []; var _line = "";
@@ -22,7 +41,7 @@ function JEI_WrapText(_text, _scale, _width) {
         var _c = string_char_at(_text, _i);
         if (_c == chr(13)) continue;
         if (_c == chr(10)) { array_push(_lines, string_trim(_line)); _line = ""; continue; }
-        if (_line != "" && JEI_TextWidth(_line + _c, _scale) > _width) {
+        if (_line != "" && JEI_TextWidth(_line + _c, _scale, _font) > _width) {
             var _space = 0;
             for (var _j = string_length(_line); _j > 0; _j--) if (string_char_at(_line, _j) == " ") { _space = _j; break; }
             if (_space > 0) {

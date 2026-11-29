@@ -133,6 +133,7 @@ function JEI_CatalogStep(_j) {
     } else if (_j.stage == 6) {
         if (_j.part >= array_length(_j.sourceTables)) {
             JEI_SourceAdd(_w, "clothing_worn_out_jeans"); JEI_SourceAdd(_w, "clothing_worn_out_shirt");
+            JEI_AddSummonerAcquisitions(_w, true);
             JEI_CatalogNext(_j); _j.at = 0; return;
         }
         var _table = _j.sourceTables[_j.part]; var _db = JEI_AcquisitionDB(_table);
@@ -218,7 +219,13 @@ function JEI_BackgroundCatalog(_s, _budget) {
     }
     if (_j.work.acquisitionsReady && !_j.sourcePublished) {
         _j.sourcePublished = true; _j.sourceFrames = _j.slices;
-        _s.acquisitions = _j.work.acquisitions; _s.acquisitionsReady = true; JEI_RecipeRows(_s);
+        _s.acquisitions = _j.work.acquisitions; _s.acquisitionsReady = true;
+        if (_j.corePublished) {
+            JEI_PublishBlueprintSources(_s);
+            // World entry can reuse the work catalog while the source cache is still writing.
+            _j.work.normalItems = _s.normalItems; _j.work.hiddenCount = _s.hiddenCount;
+        }
+        JEI_RecipeRows(_s);
     }
     _s.catalogTiming = {cpu_ms:_j.cpuUs / 1000,max_slice_ms:_j.maxSliceUs / 1000,frames:_j.slices,max_stage:_j.maxStage,
         core_frames:_j.coreFrames,core_cpu_ms:_j.coreUs / 1000,core_wall_ms:_j.coreWallMs,total_wall_ms:(get_timer() - _j.started) / 1000,

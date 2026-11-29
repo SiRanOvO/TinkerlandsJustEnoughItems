@@ -3,6 +3,17 @@ function JEI_SurfaceColor() { return make_color_rgb(25, 22, 30); }
 function JEI_PanelInk() { return make_color_rgb(252, 240, 224); }
 function JEI_SidebarWidth(_z) { return 428 * _z; }
 
+function JEI_LayoutSourceRows(_l, _entries, _px, _y, _offset, _limit) {
+    var _z = _l.z;
+    var _count = min(_limit, array_length(_entries) - _offset);
+    for (var _i = 0; _i < _count; _i++) {
+        var _entry = _entries[_offset + _i];
+        var _rect = JEI_Rect(_px + 25 * _z, _y + _i * 55 * _z, 600 * _z, 51 * _z);
+        if (variable_struct_exists(_entry, "source")) array_push(_l.sourceSlots, {rect:_rect, source:_entry.source});
+        else array_push(_l.sourceGroups, {rect:_rect, kind:_entry.kind, expanded:_entry.expanded});
+    }
+}
+
 function JEI_Layout(_s, _gw, _gh) {
     var _z = min(_gw / 1920, _gh / 1080);
     var _w = JEI_SidebarWidth(_z);
@@ -20,7 +31,8 @@ function JEI_Layout(_s, _gw, _gh) {
         next: JEI_Rect(366 * _z, _top - 36 * _z, 34 * _z, 30 * _z),
         search: JEI_Rect(12 * _z, _gh - 54 * _z, 364 * _z, 46 * _z),
         toggle: JEI_Rect(376 * _z, _gh - 54 * _z, 40 * _z, 46 * _z),
-        materialSlots: [], cubeSlots: [], sourceSlots: [], sourceGroups: [], tabs: [], options: [], bindings: [],
+        materialSlots: [], cubeSlots: [], sourceSlots: [], sourceGroups: [], sourceMaxOffset: 0, sourceRowLimit: 5,
+        recipeViewport: undefined, tabs: [], options: [], bindings: [],
         popup: [0, 0, 0, 0], header: [0, 0, 0, 0],
         category: [0, 0, 0, 0], variant: [0, 0, 0, 0],
         recipePrevious: [0, 0, 0, 0], recipeNext: [0, 0, 0, 0],
@@ -32,7 +44,17 @@ function JEI_Layout(_s, _gw, _gh) {
     var _recipeCount = array_length(_recipes);
     var _current = _recipeCount > 0 ? _recipes[clamp(_s.variant, 0, _recipeCount - 1)] : undefined;
     var _compact = _recipeCount > 0 && _current.provider != "cube" && array_length(_current.groups) <= 3;
-    var _ph = (_s.configOpen ? (_s.configTab == 0 ? 284 : 444) : (_compact ? 320 : 449)) * _z;
+    var _entries = _s.configOpen ? [] : JEI_AcquisitionEntries(_s);
+    var _entryCount = array_length(_entries);
+    if (_recipeCount == 0 && _entryCount > 0) {
+        var _groups = 0;
+        for (var _i = 0; _i < _entryCount; _i++) if (variable_struct_exists(_entries[_i], "kind")) _groups += 1;
+        var _sourceRows = array_length(JEI_Acquisitions(_s, _s.selected));
+        _l.sourceRowLimit = clamp(_groups + _sourceRows, 2, _l.sourceRowLimit);
+    }
+    var _sourceHeight = _entryCount == 0 ? 208 : 170 + _l.sourceRowLimit * 55;
+    var _ph = (_s.configOpen ? (_s.configTab == 0 ? 284 : 444) :
+        (_recipeCount == 0 ? _sourceHeight : (_compact ? 320 : 449))) * _z;
     var _x = _s.positioned ? _s.x : _gw * 0.53 - _pw / 2;
     var _y = _s.positioned ? _s.y : _gh * 0.31 - _ph / 2;
     var _px = clamp(_x, _w + 8 * _z, max(_w + 8 * _z, _gw - _pw - 8 * _z));
@@ -48,38 +70,52 @@ function JEI_Layout(_s, _gw, _gh) {
         for (var _i = 0; _i < array_length(JEI_BindingNames()); _i++) array_push(_l.bindings, JEI_Rect(_px + 25 * _z, _py + (132 + _i * 44) * _z, 600 * _z, 42 * _z));
         return _l;
     }
-    _l.category = JEI_Rect(_px + 24 * _z, _py + 86 * _z, 466 * _z, 36 * _z);
-    _l.variant = JEI_Rect(_px + 504 * _z, _py + 87 * _z, 119 * _z, 30 * _z);
-    _l.recipePrevious = JEI_Rect(_l.variant[0], _l.variant[1], 32 * _z, 30 * _z);
-    _l.recipeNext = JEI_Rect(_l.variant[2] - 32 * _z, _l.variant[1], 32 * _z, 30 * _z);
-    _l.card = JEI_Rect(_px + 16 * _z, _py + 125 * _z, 618 * _z, _ph - 152 * _z);
     _l.variants = _recipeCount;
-    if (_l.variants == 0) {
-        var _entries = JEI_AcquisitionEntries(_s);
-        _l.detailPages = max(1, ceil(array_length(_entries) / 5));
-        _s.detailPage = clamp(_s.detailPage, 0, _l.detailPages - 1);
-        for (var _i = 0; _i < 5; _i++) {
-            var _index = _s.detailPage * 5 + _i;
-            if (_index >= array_length(_entries)) break;
-            var _entry = _entries[_index];
-            var _rect = JEI_Rect(_px + 25 * _z, _py + (130 + _i * 55) * _z, 600 * _z, 51 * _z);
-            if (variable_struct_exists(_entry, "source")) array_push(_l.sourceSlots, {rect:_rect, source:_entry.source});
-            else array_push(_l.sourceGroups, {rect:_rect, kind:_entry.kind, count:_entry.count, collapsed:_entry.collapsed});
-        }
+    if (_recipeCount == 0) {
+        _l.sourceMaxOffset = max(0, _entryCount - _l.sourceRowLimit);
+        _s.sourceOffset = clamp(_s.sourceOffset, 0, _l.sourceMaxOffset);
+        JEI_LayoutSourceRows(_l, _entries, _px, _py + 130 * _z, _s.sourceOffset, _l.sourceRowLimit);
         return _l;
     }
+    // Reserve one source row in the original recipe frame; only subsequent rows need scrolling.
+    var _sourceReserve = _entryCount > 0 ? 55 * _z : 0;
+    _l.sourceMaxOffset = max(0, _entryCount - 1);
+    _s.sourceOffset = clamp(_s.sourceOffset, 0, _l.sourceMaxOffset);
+    _l.recipeY = _py - _s.sourceOffset * 55 * _z;
+    if (_entryCount > 0) {
+        _l.recipeViewport = [_px + 22 * _z, _py + 82 * _z, _px + 629 * _z, _py + _ph - 25 * _z];
+        JEI_LayoutSourceRows(_l, _entries, _px, _l.recipeY + _ph - 25 * _z - _sourceReserve, 0, _entryCount);
+    }
+    var _ry = _l.recipeY;
+    _l.category = JEI_Rect(_px + 24 * _z, _ry + 86 * _z, 466 * _z, 36 * _z);
+    _l.variant = JEI_Rect(_px + 504 * _z, _ry + 87 * _z, 119 * _z, 30 * _z);
+    _l.recipePrevious = JEI_Rect(_l.variant[0], _l.variant[1], 32 * _z, 30 * _z);
+    _l.recipeNext = JEI_Rect(_l.variant[2] - 32 * _z, _l.variant[1], 32 * _z, 30 * _z);
     _s.variant = clamp(_s.variant, 0, _l.variants - 1);
     var _recipe = _recipes[_s.variant];
     _l.recipe = _recipe;
     _l.outputItem = _recipe.item;
     _l.outputAmount = _recipe.amount;
-    var _flowY = (_l.card[1] + _l.card[3]) / 2 - 14 * _z;
+    var _cube = _recipe.provider == "cube" && array_length(_recipe.grid) == 3;
+    var _cubeClearance = _cube && _sourceReserve > 0 ? 20 * _z : 0;
+    _l.card = JEI_Rect(_px + 16 * _z, _ry + 125 * _z, 618 * _z, _ph - 152 * _z - _sourceReserve - _cubeClearance);
+    // Use the card center for the taller cube so the housing clears the station label.
+    var _flowY = (_l.card[1] + _l.card[3]) / 2 - (_cube ? 0 : 14 * _z);
     var _materialStart = _px + 74 * _z;
     var _materialEnd = _materialStart + 242 * _z;
-    if (_recipe.provider == "cube" && array_length(_recipe.grid) == 3) {
+    var _housingHeight = 262 * _z;
+    if (_cube) {
+        // The doors occupy the sides of the native sprite. Size the housing for
+        // the central opening, then center the already enlarged slots inside it.
+        var _housingWidth = 344 * _z;
+        var _cellSize = 65 * _z; var _cellPitch = 67 * _z;
+        var _gridSize = 2 * _cellPitch + _cellSize;
+        var _gridX = _materialStart + (_housingWidth - _gridSize) / 2;
+        var _gridY = _flowY - _gridSize / 2;
+        _materialEnd = _materialStart + _housingWidth;
         for (var _cx = 0; _cx < 3; _cx++) for (var _cy = 0; _cy < 3; _cy++) {
             var _cell = _recipe.grid[_cx][_cy];
-            array_push(_l.cubeSlots, {rect: JEI_Rect(_px + (111 + _cx * 56) * _z, _flowY + (-83 + _cy * 56) * _z, 54 * _z, 54 * _z),
+            array_push(_l.cubeSlots, {rect: JEI_Rect(_gridX + _cx * _cellPitch, _gridY + _cy * _cellPitch, _cellSize, _cellSize),
                 id: _cell.id, amount: _cell.amount, alternatives: 1});
         }
     } else {
@@ -100,8 +136,9 @@ function JEI_Layout(_s, _gw, _gh) {
             array_push(_l.materialSlots, {rect: JEI_Rect(_px + (_left + (_i mod 3) * 124) * _z, _rowY - 34 * _z, 68 * _z, 68 * _z),
                 id: _g.ids[_alt], amount: _g.amount, alternatives: array_length(_g.ids)});
         }
-        _l.materialPrevious = JEI_Rect(_px + 30 * _z, _py + 370 * _z, 28 * _z, 24 * _z);
-        _l.materialNext = JEI_Rect(_px + 310 * _z, _py + 370 * _z, 28 * _z, 24 * _z);
+        var _pagerY = _ry + 370 * _z - (_sourceReserve > 0 ? 32 * _z : 0);
+        _l.materialPrevious = JEI_Rect(_px + 30 * _z, _pagerY, 28 * _z, 24 * _z);
+        _l.materialNext = JEI_Rect(_px + 310 * _z, _pagerY, 28 * _z, 24 * _z);
     }
     // One centerline drives ingredients, output and the arrow in every recipe shape.
     _l.flowY = _flowY;
@@ -110,18 +147,20 @@ function JEI_Layout(_s, _gw, _gh) {
     var _shift = _flowLeft - _materialStart;
     var _slots = array_concat(_l.materialSlots, _l.cubeSlots);
     for (var _i = 0; _i < array_length(_slots); _i++) { _slots[_i].rect[0] += _shift; _slots[_i].rect[2] += _shift; }
-    if (array_length(_l.cubeSlots) > 0) _l.cubeHousing = JEI_Rect(_flowLeft, _flowY - 92 * _z, 242 * _z, 184 * _z);
-    _l.outputSlot = JEI_Rect(_flowLeft + _inputWidth + 120 * _z, _l.flowY - 34 * _z, 68 * _z, 68 * _z);
+    if (_cube) _l.cubeHousing = JEI_Rect(_flowLeft, _flowY - _housingHeight / 2, _inputWidth, _housingHeight);
+    var _outputSize = (_cube ? 80 : 68) * _z;
+    _l.outputSlot = JEI_Rect(_flowLeft + _inputWidth + 154 * _z - _outputSize / 2, _l.flowY - _outputSize / 2, _outputSize, _outputSize);
     _l.arrowX = _flowLeft + _inputWidth + 60 * _z;
-    if (!is_undefined(JEI_API().transferRecipe)) _l.transfer = JEI_Rect(_px + 530 * _z, _py + _ph - 54 * _z, 28 * _z, 28 * _z);
+    if (!is_undefined(JEI_API().transferRecipe)) _l.transfer = JEI_Rect(_px + 530 * _z, _ry + _ph - 54 * _z - _sourceReserve, 28 * _z, 28 * _z);
     return _l;
 }
 
 function JEI_UICaptureArea(_s, _l, _x, _y) {
     if (!_s.open) return false;
-    if (_s.configOpen) return true;
+    // Keep native HUD controls available outside the settings panel.
+    if (_s.configOpen && JEI_Hit(_l.popup, _x, _y)) return true;
     if (JEI_Hit(_l.sidebar, _x, _y)) return true;
-    return _s.detailOpen && JEI_Hit(_l.popup, _x, _y);
+    return !_s.configOpen && _s.detailOpen && JEI_Hit(_l.popup, _x, _y);
 }
 
 function JEI_GridItem(_s, _l, _x, _y) {
@@ -170,11 +209,22 @@ function JEI_ClosePanel(_s) {
     _s.hover = -1;
 }
 
+function JEI_PageIndex(_page, _delta, _pages) {
+    return (((_page + _delta) mod _pages) + _pages) mod _pages;
+}
+
 function JEI_ChangeDetailPage(_s, _l, _delta) {
-    if (_l.variants > 0) {
-        var _new = clamp(_s.variant + _delta, 0, _l.variants - 1);
+    if (_l.variants == 0) {
+        JEI_ScrollSources(_s, _l, _delta * _l.sourceRowLimit);
+    } else if (_l.variants > 1) {
+        var _new = JEI_PageIndex(_s.variant, _delta, _l.variants);
         if (_new != _s.variant) { _s.variant = _new; _s.detailPage = 0; JEI_RecipeRows(_s); }
-    } else _s.detailPage = clamp(_s.detailPage + _delta, 0, _l.detailPages - 1);
+    } else if (_l.detailPages > 1) _s.detailPage = JEI_PageIndex(_s.detailPage, _delta, _l.detailPages);
+    else if (!is_undefined(_l.recipeViewport)) JEI_ScrollSources(_s, _l, _delta);
+}
+
+function JEI_ScrollSources(_s, _l, _delta) {
+    _s.sourceOffset = clamp(_s.sourceOffset + _delta, 0, _l.sourceMaxOffset);
 }
 
 function JEI_Frame(_s, _input, _gw, _gh, _l = undefined) {
@@ -194,15 +244,19 @@ function JEI_Frame(_s, _input, _gw, _gh, _l = undefined) {
     }
     if (_s.configOpen) { JEI_ConfigClick(_s, _l, _input); return _action; }
     var _insideDetail = _s.detailOpen && JEI_Hit(_l.popup, _input.x, _input.y);
+    var _insideContent = _insideDetail && (is_undefined(_l.recipeViewport) || JEI_Hit(_l.recipeViewport, _input.x, _input.y));
     if (_input.leftPressed || _input.rightPressed) {
         if (_s.searchFocused && !JEI_Hit(_l.search, _input.x, _input.y)) JEI_StopSearch(_s);
     }
     if (_input.wheel != 0) {
-        if (_insideDetail) JEI_ChangeDetailPage(_s, _l, _input.wheel);
-        else if (JEI_Hit(_l.sidebar, _input.x, _input.y)) _s.page = clamp(_s.page + _input.wheel, 0, _l.pages - 1);
+        if (_insideDetail) {
+            if (_l.variants == 0 || _l.sourceMaxOffset > 0) JEI_ScrollSources(_s, _l, _input.wheel);
+            else JEI_ChangeDetailPage(_s, _l, _input.wheel);
+        }
+        else if (JEI_Hit(_l.sidebar, _input.x, _input.y)) _s.page = JEI_PageIndex(_s.page, _input.wheel, _l.pages);
     }
     var _gridItem = _insideDetail ? -1 : JEI_GridItem(_s, _l, _input.x, _input.y);
-    var _material = _insideDetail ? JEI_MaterialItem(_s, _l, _input.x, _input.y) : -1;
+    var _material = _insideContent ? JEI_MaterialItem(_s, _l, _input.x, _input.y) : -1;
     _s.hover = max(_gridItem, _material);
     if (JEI_Hit(_l.search, _input.x, _input.y)) {
         if (_input.rightPressed) { JEI_SearchEdit(_s, ""); _s.searchHistoryAt = array_length(_s.searchHistory); }
@@ -210,28 +264,29 @@ function JEI_Frame(_s, _input, _gw, _gh, _l = undefined) {
         return _action;
     }
     if (_input.leftPressed) {
-        if (_insideDetail) for (var _i = 0; _i < array_length(_l.sourceGroups); _i++) {
+        var _headerPaging = _insideContent && _l.variants > 1;
+        if (_insideContent) for (var _i = 0; _i < array_length(_l.sourceGroups); _i++) {
             var _group = _l.sourceGroups[_i];
             if (!JEI_Hit(_group.rect, _input.x, _input.y)) continue;
-            if (_group.collapsed) variable_struct_remove(_s.sourceCollapsed, _group.kind);
-            else variable_struct_set(_s.sourceCollapsed, _group.kind, true);
+            if (_group.expanded) variable_struct_remove(_s.sourceExpanded, _group.kind);
+            else variable_struct_set(_s.sourceExpanded, _group.kind, true);
             _s.sourceEntries = undefined;
             return _action;
         }
         if (JEI_Hit(_l.toggle, _input.x, _input.y)) JEI_ToolbarAction(_s, _input);
-        else if (_insideDetail && JEI_Hit(_l.category, _input.x, _input.y) && _l.variants > 0) {
+        else if (_insideContent && JEI_Hit(_l.category, _input.x, _input.y) && _l.variants > 0) {
             var _r = JEI_ViewRecipes(_s)[_s.variant];
             JEI_Select(_s, _s.selected, "category");
             _s.category = JEI_CategoryKey(_r); JEI_RecipeRows(_s);
-        } else if (_insideDetail && JEI_Hit(_l.recipePrevious, _input.x, _input.y)) JEI_ChangeDetailPage(_s, _l, -1);
-        else if (_insideDetail && JEI_Hit(_l.recipeNext, _input.x, _input.y)) JEI_ChangeDetailPage(_s, _l, 1);
-        else if (_insideDetail && _l.detailPages > 1 && JEI_Hit(_l.materialPrevious, _input.x, _input.y)) _s.detailPage = max(0, _s.detailPage - 1);
-        else if (_insideDetail && _l.detailPages > 1 && JEI_Hit(_l.materialNext, _input.x, _input.y)) _s.detailPage = min(_l.detailPages - 1, _s.detailPage + 1);
-        else if (_insideDetail && JEI_Hit(_l.transfer, _input.x, _input.y)) _action.transfer = true;
+        } else if (_headerPaging && JEI_Hit(_l.recipePrevious, _input.x, _input.y)) JEI_ChangeDetailPage(_s, _l, -1);
+        else if (_headerPaging && JEI_Hit(_l.recipeNext, _input.x, _input.y)) JEI_ChangeDetailPage(_s, _l, 1);
+        else if (_insideContent && _l.detailPages > 1 && JEI_Hit(_l.materialPrevious, _input.x, _input.y)) _s.detailPage = JEI_PageIndex(_s.detailPage, -1, _l.detailPages);
+        else if (_insideContent && _l.detailPages > 1 && JEI_Hit(_l.materialNext, _input.x, _input.y)) _s.detailPage = JEI_PageIndex(_s.detailPage, 1, _l.detailPages);
+        else if (_insideContent && JEI_Hit(_l.transfer, _input.x, _input.y)) _action.transfer = true;
         else if (_insideDetail && JEI_Hit(_l.header, _input.x, _input.y)) {
             _s.dragTarget = "panel"; _s.offsetX = _input.x - _l.popup[0]; _s.offsetY = _input.y - _l.popup[1];
-        } else if (JEI_Hit(_l.previous, _input.x, _input.y)) _s.page = max(0, _s.page - 1);
-        else if (JEI_Hit(_l.next, _input.x, _input.y)) _s.page = min(_l.pages - 1, _s.page + 1);
+        } else if (JEI_Hit(_l.previous, _input.x, _input.y)) _s.page = JEI_PageIndex(_s.page, -1, _l.pages);
+        else if (JEI_Hit(_l.next, _input.x, _input.y)) _s.page = JEI_PageIndex(_s.page, 1, _l.pages);
         else if (_material >= 0) JEI_Select(_s, _material);
         else if (_gridItem >= 0) {
             if (JEI_CanGive(_s, _gridItem)) { _action.give = _gridItem; _action.amount = _input.shift ? max(1, JEI_ItemRow(_gridItem)[6]) : 1; }

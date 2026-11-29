@@ -2,6 +2,15 @@
 
 [简体中文](CHANGELOG.md) · [English README](docs/readme/README.en.md)
 
+## 1.7.5
+
+- Wrap item-list and recipe pages. Close JEI settings with the native inventory shortcut, or with the native inventory button while the world is running.
+- Improve recipe and source readability: align ingredient names and quantities, enlarge the Transmutation Cube grid, counts, and frame, and fix acquisition labels.
+- Collapse acquisition groups by default, without counts, page controls, or a scrollbar. Source-only panels open centered with room for details; recipe panels show the collapsed group below the recipe and scroll without growing taller.
+- Add verified scripted sources, including 26 Summoner shop items unlocked by using boss souls. Existing recipes and drops remain; items without a verified source show an explicit notice.
+- Use the native recipe blueprint badge. Generated vanilla blueprints with no verified acquisition appear only in developer mode.
+- Use Simplified Chinese mod text and fonts in both Chinese game locales while retaining native names.
+
 ## 1.7.4
 
 - Fix text measurement with dynamic native fonts, preventing blank or flickering settings panels and queued Scribble font errors after leaving a world.

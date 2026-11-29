@@ -38,9 +38,9 @@ function JEI_AcquisitionSource(_kind, _name, _sprite, _table, _row) {
     return {kind: _kind, name: _name, sprite: _sprite, table: _table, key: _row[1]};
 }
 
-function JEI_AcquisitionAdd(_s, _value, _source) {
+function JEI_AcquisitionAdd(_s, _value, _source, _alongsideRecipe = false) {
     var _id = JEI_IsBlueprint(_value) ? _value : JEI_NativeItemIndex(_value);
-    if (_id <= 0 || array_length(JEI_Recipes(_s, _id)) > 0) return;
+    if (_id <= 0 || !_alongsideRecipe && array_length(JEI_Recipes(_s, _id)) > 0) return;
     var _key = string(_id);
     // Repeated rolls and visual variants must not flood a single item's list.
     var _visual = variable_struct_exists(_source, "chestType") ? string(_source.chestType) : string(_source.sprite);
@@ -114,9 +114,12 @@ function JEI_AcquisitionShop(_s, _entries, _source) {
     }
 }
 
-function JEI_AcquisitionObjectName(_db, _row, _field, _fallback) {
-    var _item = JEI_NativeItemIndex(JEI_AcquisitionField(_db, _row, _field));
-    return _item > 0 ? JEI_Name(_item) : JEI_Text(_fallback);
+function JEI_AcquisitionObjectLabel(_source, _item, _fallback) {
+    if (_item > 0) _source.name = JEI_Name(_item);
+    else {
+        _source.name = JEI_Text(_fallback);
+        _source.uiLabel = true;
+    }
 }
 
 function JEI_BuildAcquisitions(_s) { JEI_BuildAcquisitionRange(_s, -1, 1, 1000000000); }
@@ -204,9 +207,10 @@ function JEI_BuildAcquisitionRange(_s, _part, _from, _to) {
         if (JEI_AcquisitionField(_db, _r, "type") != "Container") continue;
         var _object = JEI_AcquisitionRecord(_objects, JEI_AcquisitionField(_db, _r, "interactable"));
         if (!is_array(_object)) continue;
-        var _name = JEI_AcquisitionObjectName(_objects, _object, "item", "source_container");
+        var _item = JEI_NativeItemIndex(JEI_AcquisitionField(_objects, _object, "item"));
         var _icon = JEI_AcquisitionField(_db, _r, "icon", JEI_AcquisitionField(_objects, _object, "sprite"));
-        var _source = JEI_AcquisitionSource("source_chest", _name, _icon, "LOOT", _r);
+        var _source = JEI_AcquisitionSource("source_chest", "", _icon, "LOOT", _r);
+        JEI_AcquisitionObjectLabel(_source, _item, "source_container");
         _source.chestType = _object[0];
         JEI_AcquisitionLoot(_s, JEI_AcquisitionField(_db, _r, "loot"), _source);
     }
@@ -229,14 +233,102 @@ function JEI_BuildAcquisitionRange(_s, _part, _from, _to) {
                 if (_axe && !_pick && !_hoe) _kind = "source_chop";
                 if (JEI_AcquisitionField(_db, _r, "object") == asset_get_index("objInteractableCrop")) _kind = "source_crop";
             }
-            var _name = JEI_AcquisitionObjectName(_db, _r, _t == 1 ? "drop" : "item", _fallback);
-            JEI_AcquisitionLoot(_s, _loot, JEI_AcquisitionSource(_kind, _name, JEI_AcquisitionField(_db, _r, "sprite"), _tables[_t], _r));
+            var _item = JEI_NativeItemIndex(JEI_AcquisitionField(_db, _r, _t == 1 ? "drop" : "item"));
+            var _source = JEI_AcquisitionSource(_kind, "", JEI_AcquisitionField(_db, _r, "sprite"), _tables[_t], _r);
+            JEI_AcquisitionObjectLabel(_source, _item, _fallback);
+            JEI_AcquisitionLoot(_s, _loot, _source);
         }
     }
     if (_part < 0) JEI_AcquisitionBuildDone(_s);
 }
 
+function JEI_AddNativeScriptAcquisitions(_s) {
+    // These sources are provided by native gameplay scripts, not their owners' loot fields.
+    var _mob = JEI_AcquisitionDB("MOB"); var _loot = JEI_AcquisitionDB("LOOT");
+    var _day = JEI_AcquisitionRecord(_mob, "boss_day_eclipse");
+    var _night = JEI_AcquisitionRecord(_mob, "boss_night_eclipse");
+    if (JEI_AcquisitionField(_mob, _day, "cs_onmobdeath") == "cs_progression_phoenix_eclipse" &&
+        JEI_AcquisitionField(_mob, _night, "cs_onmobdeath") == "cs_progression_phoenix_eclipse") {
+        var _name = JEI_AcquisitionField(_mob, _day, "name") + " / " + JEI_AcquisitionField(_mob, _night, "name");
+        var _keys = ["boss_eclipse", "boss_eclipse_pet", "boss_eclipse_soul"];
+        for (var _i = 0; _i < array_length(_keys); _i++) {
+            var _r = JEI_AcquisitionRecord(_loot, _keys[_i]);
+            if (!is_array(_r)) continue;
+            var _source = JEI_AcquisitionSource("source_eclipse", _name, JEI_AcquisitionField(_mob, _day, "icon"), "LOOT", _r);
+            JEI_AcquisitionLoot(_s, JEI_AcquisitionField(_loot, _r, "loot"), _source);
+        }
+    }
+    var _objects = JEI_AcquisitionDB("INTERACTABLE");
+    var _recycler = JEI_AcquisitionRecord(_objects, "recycler");
+    if (JEI_AcquisitionField(_objects, _recycler, "object") == asset_get_index("objInteractableRecycler")) {
+        var _pool = JEI_AcquisitionRecord(_s.acquisitionPoolDB, "industrial_recycled_scrap");
+        if (is_array(_pool)) {
+            var _source = JEI_AcquisitionSource("source_recycle", JEI_Name(JEI_NativeItemIndex("recycler")),
+                JEI_AcquisitionField(_objects, _recycler, "sprite"), "INTERACTABLE", _recycler);
+            var _outputs = JEI_AcquisitionPool(_s, _pool[0]);
+            for (var _i = 0; _i < array_length(_outputs); _i++) JEI_AcquisitionAdd(_s, _outputs[_i], _source);
+        }
+    }
+    var _fuel = JEI_AcquisitionRecord(_objects, "fuel_recycler");
+    if (JEI_AcquisitionField(_objects, _fuel, "object") == asset_get_index("objInteractableFuelRecycler")) {
+        var _source = JEI_AcquisitionSource("source_recycle", JEI_Name(JEI_NativeItemIndex("fuel_recycler")),
+            JEI_AcquisitionField(_objects, _fuel, "sprite"), "INTERACTABLE", _fuel);
+        JEI_AcquisitionAdd(_s, "monster_fuel", _source);
+    }
+    var _items = JEI_AcquisitionDB("ITEM");
+    var _box = JEI_AcquisitionRecord(_items, "box_of_frights");
+    if (JEI_AcquisitionField(_items, _box, "cs_onitemuse") == "cs_item_box_of_frights") {
+        // The live script names these outputs directly; membership in the legacy pool alone is not evidence.
+        var _source = JEI_AcquisitionSource("source_open_item", JEI_Name(JEI_NativeItemIndex("box_of_frights")), _box[5], "ITEM", _box);
+        var _outputs = ["batmerang", "accesory_boomerang_case", "fishing_oldboot", "fishing_plasticbag", "fishing_used_fishbait"];
+        for (var _i = 0; _i < array_length(_outputs); _i++) JEI_AcquisitionAdd(_s, _outputs[_i], _source);
+    }
+    var _starter = ["clothing_worn_out_jeans", "clothing_worn_out_shirt"];
+    for (var _i = 0; _i < array_length(_starter); _i++) {
+        var _r = JEI_AcquisitionRecord(_items, _starter[_i]);
+        if (is_array(_r)) JEI_AcquisitionAdd(_s, _starter[_i],
+            JEI_AcquisitionSource("source_starter", JEI_Name(JEI_NativeItemIndex(_starter[_i])), _r[5], "ITEM", _r));
+    }
+}
+
+function JEI_AddSummonerAcquisitions(_s, _markOnly = false) {
+    var _npc = JEI_AcquisitionDB("NPC");
+    var _merchant = JEI_AcquisitionRecord(_npc, "summoner");
+    var _name = JEI_AcquisitionName(JEI_AcquisitionField(_npc, _merchant, "name"));
+    if (_name == "") return;
+    var _source = JEI_AcquisitionSource("source_shop", _name, JEI_AcquisitionField(_npc, _merchant, "portrait"), "NPC", _merchant);
+    var _items = JEI_AcquisitionDB("ITEM");
+    // Native cs_shop_summoner_* callbacks add these exact goods to the player's shop stock.
+    // Check the soul's callback without invoking it or assuming all summon items are sold.
+    var _standard = ["baba_yaga", "banshee", "crab", "day_phoenix", "deep_sea_king", "eclipse_phoenix",
+        "frog_prince", "huntress", "iron_devourer", "lord_paxillus", "magma_construct", "magma_worm",
+        "metal_spider", "moth", "night_phoenix", "orku_orku", "pirate_leader", "plant", "tut_cmon"];
+    var _goods = [
+        ["corrupted_king", "soul_corrupted_slimeking", "summon_corrupted_king"],
+        ["fairy", "fae_soul", "fae_gem"],
+        ["grim_reaper", "soul_grim_reaper", "cursed_doll"],
+        ["mineral_spider", "soul_mineral_spider", "mineral_spider_egg"],
+        ["quetzalcoatl", "soul_quetzalcoatl", "quetzalcoatl_summon_scroll"],
+        ["slimeclown", "soul_slimeclown", "special_gift_01"],
+        ["slimeking", "soul_slimeking", "slime_king_crown"]
+    ];
+    for (var _i = 0; _i < array_length(_standard); _i++) {
+        var _key = _standard[_i];
+        array_push(_goods, [_key, "soul_" + _key, "summon_" + _key]);
+    }
+    for (var _i = 0; _i < array_length(_goods); _i++) {
+        var _entry = _goods[_i];
+        var _soul = JEI_NativeItemIndex(_entry[1]);
+        if (_soul > 0 && JEI_AcquisitionField(_items, _items.rows[_soul], "cs_onitemuse") == "cs_shop_summoner_" + _entry[0]) {
+            if (_markOnly) JEI_SourceAdd(_s, _entry[2]);
+            else JEI_AcquisitionAdd(_s, _entry[2], _source, true);
+        }
+    }
+}
+
 function JEI_AcquisitionBuildDone(_s) {
+    JEI_AddNativeScriptAcquisitions(_s);
+    JEI_AddSummonerAcquisitions(_s);
     // Temporary build caches are deliberately excluded from persistent UI state.
     _s.acquisitionSeen = {};
     _s.acquisitionPools = {};
@@ -262,9 +354,9 @@ function JEI_AcquisitionEntries(_s) {
     }
     for (var _i = 0; _i < array_length(_kinds); _i++) {
         var _kind = _kinds[_i]; var _bucket = variable_struct_get(_buckets, _kind);
-        var _collapsed = variable_struct_exists(_s.sourceCollapsed, _kind);
-        array_push(_entries, {kind:_kind, count:array_length(_bucket), collapsed:_collapsed});
-        if (!_collapsed) for (var _j = 0; _j < array_length(_bucket); _j++) array_push(_entries, {source:_bucket[_j]});
+        var _expanded = variable_struct_exists(_s.sourceExpanded, _kind);
+        array_push(_entries, {kind:_kind, expanded:_expanded});
+        if (_expanded) for (var _j = 0; _j < array_length(_bucket); _j++) array_push(_entries, {source:_bucket[_j]});
     }
     _s.sourceEntries = {item:_s.selected, entries:_entries};
     return _entries;

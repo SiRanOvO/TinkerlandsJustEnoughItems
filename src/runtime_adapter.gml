@@ -15,7 +15,8 @@ function JEI_Runtime() {
             hover: JEI_NativeFunction("container_get_global_hover_item"),
             language: JEI_NativeFunction("lang"), textWidth: JEI_DefaultTextWidth,
             textScale: JEI_NativeFunction("draw_get_text_scale"),
-            panelText: JEI_NativeFunction("draw_text_gui_n"), textAlign: JEI_NativeFunction("draw_set_align")});
+            drawBlueprintBadge: JEI_NativeFunction("draw_sprite_ext_blueprint"),
+            ensureFont: JEI_NativeFunction("font_ttf_ensure"), panelText: JEI_NativeFunction("draw_text_gui_n"), textAlign: JEI_NativeFunction("draw_set_align")});
     }
     return variable_global_get("__JEI_Runtime");
 }

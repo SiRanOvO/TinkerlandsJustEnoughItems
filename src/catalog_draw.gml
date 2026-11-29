@@ -10,8 +10,8 @@ function JEI_DrawCatalogIcons(_s, _l, _first, _count, _x, _y) {
         var _id = _s.filtered[_first + _i];
         var _ix = _x + (_i mod 8) * _slot;
         var _iy = _y + (_i div 8) * _slot;
-        JEI_Icon(_id, _ix + _slot / 2, _iy + _slot / 2, 40 * _z);
-        if (JEI_IsBlueprint(_id)) JEI_Icon(1024, _ix + _slot - 10 * _z, _iy + _slot - 10 * _z, 15 * _z);
+        var _blueprint = JEI_IsBlueprint(_id);
+        JEI_Icon(_id, _ix + _slot / 2, _iy + _slot / 2, 40 * _z, _blueprint);
     }
 }
 

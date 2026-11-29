@@ -52,13 +52,16 @@ OnModUpdate(function() {
     var _input = JEI_ReadInput(_s);
     var _gw = display_get_gui_width(); var _gh = display_get_gui_height();
     var _l = JEI_Layout(_s, _gw, _gh);
-    var _inventoryClose = _s.pauseOwned && variable_global_exists("__K_INVENTORY_PRESSED") && variable_global_get("__K_INVENTORY_PRESSED");
+    var _inventoryClose = _s.pauseOwned && JEI_InventoryPressed();
+    var _capturedOnClose = false;
     if (_inventory && (array_length(_input.pressed) > 0 || _s.searchFocused || _s.binding != "" || _s.configOpen || _inventoryClose)) {
+        // Capture any pointer gesture started in settings before a key closes it.
+        if (_s.configOpen && _s.binding == "" && JEI_InventoryPressed()) _capturedOnClose = JEI_CaptureGameplay(_s, _input, _l);
         JEI_Keyboard(_s, _input, _l);
         if (_s.open) _l = JEI_Layout(_s, _gw, _gh);
     }
-    if (!_s.open && !_s.captureLeft && !_s.captureRight) { _s.frameCapture = false; JEI_SyncGuard(_s, false); return; }
-    JEI_CaptureGameplay(_s, _input, _l);
+    if (!_s.open && !_capturedOnClose && !_s.captureLeft && !_s.captureRight) { _s.frameCapture = false; JEI_SyncGuard(_s, false); return; }
+    if (!_capturedOnClose) JEI_CaptureGameplay(_s, _input, _l);
     var _action = JEI_Frame(_s, _input, _gw, _gh, _l);
     _s.frameCapture = _input.focused && (_s.frameCapture || _action.capture);
     JEI_SyncGuard(_s, _s.frameCapture);

@@ -1,0 +1,35 @@
+{
+  "version": "1.7.5",
+  "steam_build_id": "26982399",
+  "package_sha256": "9272213c3246888edb601992a1a1882d9431c20a40a7aa7ed00849acc2db796c",
+  "passed": 398,
+  "checks": {
+    "engine-tests": 179,
+    "input-tests": 59,
+    "search-tests": 45,
+    "font-state-tests": 3,
+    "ime-tests": 8,
+    "performance-probe": 53,
+    "cache-tests": 36,
+    "ui-preview": 4,
+    "world-ui": 5,
+    "world-ui-saved": 6
+  },
+  "tested_languages": [
+    "english",
+    "spanish",
+    "french",
+    "german",
+    "portuguese",
+    "japanese",
+    "korean",
+    "chinese_traditional",
+    "chinese_simplified",
+    "russian"
+  ],
+  "installed_package_matches_tested_package": true,
+  "rebuilt_source_matches_package_contents": true,
+  "user_accepted_in_game": true,
+  "original_game_mods_saves_unchanged_during_tests": true,
+  "scope": "Standalone Playtest with installed ModList and QoL; ten language switches, input, search and IME, two-process cache, and actual UI in an isolated fresh world and copied existing save. The stock inventory HUD button is checked in the existing save where it is available. Formal game build and multiplayer were not tested."
+}
