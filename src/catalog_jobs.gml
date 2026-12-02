@@ -20,7 +20,13 @@ function JEI_CatalogValid(_s) {
         _s.recipeCount == array_length(_recipes) && _s.cookCount == (is_array(_cooks) ? array_length(_cooks) : 0);
 }
 function JEI_UseCatalog(_s, _cache) {
-    JEI_CatalogCopy(_cache, _s); _s.catalogReady = true; _s.catalogJob = undefined;
+    JEI_CatalogCopy(_cache, _s);
+    JEI_ActivateCatalog(_s);
+}
+function JEI_ActivateCatalog(_s) {
+    _s.catalogReady = true; _s.catalogJob = undefined;
+    _s.tooltipCache = undefined;
+    _s.storageRecipeOrder = undefined;
     _s.queryCache = {}; _s.queryCacheKeys = []; _s.searchJob = undefined; _s.filterQuery = undefined;
     _s.nameScan = -1; _s.namePack = -1; _s.nextNameScan = 0;
     JEI_RequestSearch(_s); JEI_RecipeRows(_s);
@@ -54,14 +60,16 @@ function JEI_NewCatalogWork() {
 }
 function JEI_BeginCatalog(_s) {
     JEI_CancelCatalog(_s);
-    var _w = JEI_NewCatalogWork();
-    var _cache = JEI_CacheEligible();
-    _s.catalogJob = {work:_w, stage:_cache ? -3 : 0, at:1, part:0, provider:0,
+    _s.catalogJob = JEI_NewCatalogJob(JEI_NewCatalogWork(), JEI_CacheEligible());
+}
+function JEI_NewCatalogJob(_w, _cache) {
+    return {work:_w, stage:_cache && (JEI_CacheSignature("core") != "" || !is_undefined(JEI_NativeIndexInfo())) ? -3 : 0, at:1, part:0, provider:0,
         items:variable_global_get("__DB_ITEM"), itemIds:{}, recipes:variable_global_get("__DB_RECIPE"),
         cooks:variable_global_exists("__DB_COOK") ? variable_global_get("__DB_COOK") : [],
-        cache:_cache,signature:"",reader:undefined,writer:undefined,coreReady:false,corePublished:false,
-        fullFirst:JEI_API().itemPolicy != JEI_DefaultItemPolicy || JEI_API().searchMetadata != JEI_DefaultSearchMetadata,acquired:[],acquiredAt:0,
-        sourceReadTried:false,sourcePublished:false,coreHit:false,sourceHit:false,coreFrames:0,coreUs:0,sourceFrames:0,
+        itemScript:asset_get_index("db_item"),
+        cache:_cache,signature:"",reader:undefined,writer:undefined,usedNativeIndex:false,coreReady:false,corePublished:false,
+        acquired:[],acquiredAt:0,
+        sourceReadTried:false,coreHit:false,sourceHit:false,coreFrames:0,coreUs:0,sourceFrames:0,
         started:get_timer(),coreWallMs:0,cpuUs:0,maxSliceUs:0,slices:0,maxStage:0,
         acquisitionTables:["MOB","NPC","QUEST","CONTRACT","BIOME","LOOT","INTERACTABLE","BLOCK","TOP"],
         sourceTables:["LOOT","ITEM_POOL","NPC","QUEST","FISH","MOB","CONTRACT","BLOCK","INTERACTABLE","TOP","ROOF","UPGRADE","WORLDGEN"]};
@@ -74,7 +82,8 @@ function JEI_CatalogStep(_j) {
         if (!variable_struct_exists(_j, "hashJob")) JEI_CacheHashStart(_j);
         if (JEI_CacheHashStep(_j)) {
             _j.reader = JEI_CacheReadBegin("core",_j.signature);
-            _j.stage = is_struct(_j.reader) ? -2 : 0;
+            if (is_struct(_j.reader)) _j.stage = -2;
+            else if (!JEI_BeginNativeIndex(_j)) _j.stage = 0;
         }
         return;
     }
@@ -82,17 +91,23 @@ function JEI_CatalogStep(_j) {
         JEI_CacheReadStep(_w,_j.reader);
         if (_j.reader.done) {
             if (_j.reader.failed) { _j.work = JEI_NewCatalogWork(); _j.stage = 0; }
-            else { _j.coreHit = true; _j.coreReady = true; _j.stage = 10; variable_global_set("__JEI_ItemKeys",_w.keyCache); }
+            else { _j.coreHit = true; _j.stage = 10; variable_global_set("__JEI_ItemKeys",_w.keyCache); }
             _j.reader = undefined;
         }
         return;
     }
+    if (_j.stage == -1) { JEI_NativeIndexStep(_j); return; }
     if (_j.stage == 12 || _j.stage == 13) {
         if (_j.cache) {
+            // With no file to validate, publish the catalog before hashing the game data.
+            if (_j.signature == "") {
+                if (!variable_struct_exists(_j, "hashJob")) JEI_CacheHashStart(_j);
+                if (!JEI_CacheHashStep(_j)) return;
+            }
             if (!is_struct(_j.writer)) _j.writer = JEI_CacheWriteBegin(_j.stage == 12 ? "core" : "sources",_j.signature);
             if (is_struct(_j.writer)) { JEI_CacheWriteStep(_w,_j.writer); if (!_j.writer.done) return; }
         }
-        _j.writer = undefined; _j.stage = _j.stage == 12 ? 10 : 14; _j.at = 1; _j.part = 0; return;
+        _j.writer = undefined; _j.stage += 1; return;
     }
     if (_j.stage == 0) {
         if (_i >= _w.itemCount) { variable_global_set("__JEI_ItemKeys", _w.keyCache); JEI_CatalogNext(_j); return; }
@@ -113,7 +128,7 @@ function JEI_CatalogStep(_j) {
     } else if (_j.stage == 4) {
         var _providers = JEI_API().providers;
         if (_j.provider >= array_length(_providers)) {
-            _j.stage = _j.fullFirst ? 10 : 5; _j.at = _j.fullFirst ? 1 : 0; _j.part = 0; return;
+            _j.stage = 10; _j.at = 1; _j.part = 0; return;
         }
         var _provider = _providers[_j.provider];
         if (_provider.key == "native_cube_v1" && _provider.load == JEI_LoadCubeRecipes) {
@@ -136,15 +151,23 @@ function JEI_CatalogStep(_j) {
             JEI_AddSummonerAcquisitions(_w, true);
             JEI_CatalogNext(_j); _j.at = 0; return;
         }
-        var _table = _j.sourceTables[_j.part]; var _db = JEI_AcquisitionDB(_table);
-        if (_i >= array_length(_db.rows)) { _j.part += 1; _j.at = 1; return; }
-        var _r = _db.rows[_i]; JEI_SourceWalk(_w, _r, 1);
-        var _fields = ["item", "drop", "ref_item", "reward_item", "reward_item_ref"];
-        for (var _k = 0; _k < array_length(_fields); _k++) {
-            if (is_array(_r) && variable_struct_exists(_db.fields, _fields[_k])) {
-                var _at = variable_struct_get(_db.fields, _fields[_k]);
-                if (_at < array_length(_r)) JEI_SourceAdd(_w, _r[_at]);
+        var _table = _j.sourceTables[_j.part];
+        if (_i == 1) {
+            _j.sourceDb = JEI_AcquisitionDB(_table);
+            _j.sourceItemFields = [];
+            var _names = ["item", "drop", "ref_item", "reward_item", "reward_item_ref"];
+            for (var _k = 0; _k < array_length(_names); _k++) {
+                if (variable_struct_exists(_j.sourceDb.fields, _names[_k]))
+                    array_push(_j.sourceItemFields, variable_struct_get(_j.sourceDb.fields, _names[_k]));
             }
+        }
+        var _db = _j.sourceDb;
+        if (_i >= array_length(_db.rows)) { _j.part += 1; _j.at = 1; return; }
+        var _r = _db.rows[_i];
+        JEI_SourceWalk(_w, _r, 1, _j.itemScript);
+        if (is_array(_r)) for (var _k = 0; _k < array_length(_j.sourceItemFields); _k++) {
+            var _at = _j.sourceItemFields[_k];
+            if (_at < array_length(_r)) JEI_SourceAdd(_w, _r[_at]);
         }
         if (_table == "CONTRACT" && JEI_AcquisitionField(_db,_r,"reward_amount",0) > 0 &&
             JEI_AcquisitionName(JEI_AcquisitionField(_db,_r,"title",undefined)) != "") JEI_SourceAdd(_w,JEI_AcquisitionField(_db,_r,"reward",undefined));
@@ -154,7 +177,7 @@ function JEI_CatalogStep(_j) {
                 var _entries = _shops[_shop]; if (!is_array(_entries)) continue;
                 for (var _entry = 0; _entry < array_length(_entries); _entry++) {
                     var _e = _entries[_entry];
-                    if (is_array(_e) && array_length(_e) >= 2 && _e[1] == asset_get_index("db_item")) JEI_SourceAdd(_w,_e[0]);
+                    if (is_array(_e) && array_length(_e) >= 2 && _e[1] == _j.itemScript) JEI_SourceAdd(_w,_e[0]);
                 }
             }
         }
@@ -164,33 +187,52 @@ function JEI_CatalogStep(_j) {
         var _r = _scripts[_i];
         if (is_array(_r) && array_length(_r) > 1) variable_struct_set(_w.scriptKeys, string(_r[1]), true);
     } else if (_j.stage == 8) {
-        if (_i >= array_length(_w.items)) { JEI_CatalogNext(_j); _j.at = 0; return; }
+        if (_i >= array_length(_w.items)) { _w.policyColumns = undefined; JEI_CatalogNext(_j); _j.at = 0; return; }
+        if (_i == 0) _w.policyColumns = JEI_ItemPolicyColumns();
         var _id = _w.items[_i]; var _policy = JEI_API().itemPolicy; var _reason = _policy(_w, _id, JEI_ItemRow(_id));
         if (_reason != "") { variable_struct_set(_w.development, string(_id), _reason); _w.hiddenCount += 1; }
     } else if (_j.stage == 9) {
-        if (_i >= array_length(_w.items)) { _j.coreReady = true; _j.stage = _w.acquisitionsReady ? 14 : 12; _j.at = 1; return; }
+        if (_i >= array_length(_w.items)) {
+            _w.searchMetadataContext = undefined;
+            _j.coreReady = true; _j.stage = _j.cache ? 12 : 14; _j.at = 1; return;
+        }
+        if (_i == 0) _w.searchMetadataContext = JEI_NewSearchMetadataContext();
         JEI_BuildSearchRow(_w, _w.items[_i]);
     } else if (_j.stage == 10) {
         if (!_j.sourceReadTried) {
             _j.sourceReadTried = true;
-            if (_j.cache) _j.reader = JEI_CacheReadBegin("sources",_j.signature);
+            if (_j.coreHit) _j.reader = JEI_CacheReadBegin("sources",_j.signature);
         }
         if (is_struct(_j.reader)) {
             JEI_CacheReadStep(_w,_j.reader);
             if (!_j.reader.done) return;
-            if (!_j.reader.failed) { _w.acquisitionsReady = true; _j.sourceHit = true; _j.stage = 14; _j.reader = undefined; return; }
+            if (!_j.reader.failed) {
+                _j.sourceHit = true; _w.acquisitionsReady = true; _j.coreReady = true;
+                _j.stage = 14; _j.reader = undefined; return;
+            }
             _j.reader = undefined;
         }
         if (_j.part >= array_length(_j.acquisitionTables)) {
-            JEI_AcquisitionBuildDone(_w); _w.acquisitionsReady = true;
-            if (_j.fullFirst && !_j.coreReady) { _j.acquired = variable_struct_get_names(_w.acquisitions); _j.stage = 5; _j.at = 0; _j.part = 0; }
-            else _j.stage = 13;
+            if (!JEI_AcquisitionFinishStep(_w, _i)) { _j.at += 1; return; }
+            _w.acquisitionsReady = true;
+            if (_j.coreHit) {
+                // A missing/corrupt source file does not make a complete core
+                // clickable until the matching source data has been rebuilt.
+                _j.coreReady = true; _j.stage = 13; _j.at = 1;
+            } else {
+                _j.acquired = variable_struct_get_names(_w.acquisitions);
+                _j.stage = 5; _j.at = 0; _j.part = 0;
+            }
             return;
         }
-        var _db = JEI_AcquisitionDB(_j.acquisitionTables[_j.part]);
-        if (_i == 1 && _j.part == 0 && array_length(_db.rows) <= 1) JEI_BuildAcquisitionRange(_w,0,1,1);
+        var _table = _j.acquisitionTables[_j.part];
+        if (_i == 1) {
+            if (_j.part == 0) JEI_AcquisitionStart(_w);
+            _j.acquisitionDb = JEI_AcquisitionDB(_table);
+        }
+        var _db = _j.acquisitionDb;
         if (_i >= array_length(_db.rows)) { _j.part += 1; _j.at = 1; return; }
-        JEI_BuildAcquisitionRange(_w,_j.part,_i,_i + 1);
+        JEI_ReadAcquisitionRow(_w, _table, _db, _db.rows[_i]);
     }
     _j.at += 1;
 }
@@ -209,27 +251,18 @@ function JEI_BackgroundCatalog(_s, _budget) {
     var _j = _s.catalogJob; var _deadline = get_timer() + _budget;
     while (_j.stage < 14 && get_timer() < _deadline) {
         JEI_CatalogStep(_j);
-        if (_j.coreReady && !_j.corePublished || _j.work.acquisitionsReady && !_j.sourcePublished) break;
+        if (_j.coreReady && !_j.corePublished) break;
     }
     var _elapsed = get_timer() - _start; _j.cpuUs += _elapsed; _j.slices += 1;
     if (_elapsed > _j.maxSliceUs) { _j.maxSliceUs = _elapsed; _j.maxStage = _j.stage; }
     if (_j.coreReady && !_j.corePublished) {
         _j.corePublished = true; _j.coreFrames = _j.slices; _j.coreUs = _j.cpuUs; _j.coreWallMs = (get_timer() - _j.started) / 1000;
+        _j.sourceFrames = _j.slices;
         JEI_UseCatalog(_s,_j.work); _s.catalogJob = _j;
-    }
-    if (_j.work.acquisitionsReady && !_j.sourcePublished) {
-        _j.sourcePublished = true; _j.sourceFrames = _j.slices;
-        _s.acquisitions = _j.work.acquisitions; _s.acquisitionsReady = true;
-        if (_j.corePublished) {
-            JEI_PublishBlueprintSources(_s);
-            // World entry can reuse the work catalog while the source cache is still writing.
-            _j.work.normalItems = _s.normalItems; _j.work.hiddenCount = _s.hiddenCount;
-        }
-        JEI_RecipeRows(_s);
     }
     _s.catalogTiming = {cpu_ms:_j.cpuUs / 1000,max_slice_ms:_j.maxSliceUs / 1000,frames:_j.slices,max_stage:_j.maxStage,
         core_frames:_j.coreFrames,core_cpu_ms:_j.coreUs / 1000,core_wall_ms:_j.coreWallMs,total_wall_ms:(get_timer() - _j.started) / 1000,
-        sources_frames:_j.sourceFrames,core_cache_hit:_j.coreHit,sources_cache_hit:_j.sourceHit,signature:_j.signature};
+        sources_frames:_j.sourceFrames,core_cache_hit:_j.coreHit,sources_cache_hit:_j.sourceHit,native_index:_j.usedNativeIndex,signature:_j.signature};
     if (_j.stage < 14) return;
     var _cache = {}; JEI_CatalogCopy(_s,_cache); variable_global_set("__JEI_Catalog",_cache); _s.catalogJob = undefined;
 }

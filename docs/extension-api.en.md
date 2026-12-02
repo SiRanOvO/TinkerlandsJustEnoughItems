@@ -72,4 +72,12 @@ Version 1.4.1 added optional `modDisplayName` for the mod name shown in hover to
 | `setPaused` | Takes a Boolean, returns whether the operation succeeded, and maintains the observable `__PAUSE_ENTITIES` state. |
 | `hoveredItem` | No parameters. Returns the row index of the currently hovered native inventory item or `-1` when no item is hovered. |
 
-The optional `api.transferRecipe(state, recipe, shiftHeld)` callback runs only when the user clicks `+`. Its default value is `undefined`, so the button appears only once a callback is assigned. The provider is responsible for checking the crafting station, player inventory, and transfer rules. Viewing recipes never calls it.
+The optional `api.transferRecipe(state, recipe, shiftHeld)` callback runs only when the user clicks `+`. Its default value is `undefined`. JEI also supports the native Cooking Pot and compatible Storage crafting units. The provider is responsible for checking the crafting station, player inventory, and transfer rules. Viewing recipes never calls it.
+
+## Search and Storage integration in 1.8.0
+
+`registerItemAliases(itemKey, aliases)` accepts a stable database key and an array of search terms. An empty array clears that item's aliases. The next catalog build picks up changes, or a provider can call `refresh()`.
+
+The `external_search` capability exposes `setSearchQuery(text)`, `getSearchQuery()` and `sidebarWidth()` in GUI pixels. `setSearchQuery` returns false while the player is editing the JEI search field. `isSearchEditing()` reports this state. Once results are ready, `getSearchMatches(query)` supplies a read-only `{revision, ids}` snapshot keyed by item row index. A hidden sidebar reports a width of zero.
+
+When `supportsGuiExclusions` is true, JEI can skip rectangles supplied by Storage's `getGuiExclusionAreas()`. In the crafting unit, + checks `canSelectRecipe` and hands the displayed native recipe row and output item row to `selectNativeRecipe`. The player chooses the quantity and starts crafting in Storage.

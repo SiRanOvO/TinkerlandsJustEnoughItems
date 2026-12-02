@@ -6,6 +6,15 @@ function JEI_Uses(_s, _id) {
 function JEI_CategoryKey(_r) { return _r.provider + ":" + string(_r.station); }
 
 function JEI_ViewRecipes(_s) {
+    if (!JEI_StorageDetailModal(_s)) return JEI_UnsortedViewRecipes(_s);
+    if (is_undefined(_s.storageRecipeOrder)) {
+        var _recipes = JEI_UnsortedViewRecipes(_s);
+        _s.storageRecipeOrder = JEI_StorageOrderRecipes(_recipes);
+    }
+    return _s.storageRecipeOrder;
+}
+
+function JEI_UnsortedViewRecipes(_s) {
     if (_s.viewMode == "category") {
         var _out = [];
         for (var _i = 0; _i < array_length(_s.allRecipes); _i++) {
@@ -30,23 +39,23 @@ function JEI_SearchScalar(_v) {
 function JEI_ItemTypeTags(_type) {
     if (!variable_global_exists("__JEI_ItemTypeTags")) {
         variable_global_set("__JEI_ItemTypeTags", {
-            weapon:"Weapons 武器", tool:"Tools 工具", etc:"Miscellaneous 杂项 杂类",
-            building:"Buildings 建筑 建材", floor:"Floors 地板 地面",
-            throwable:"Throwables 投掷物", usable:"Usable 可用物品",
-            crafting_table:"Crafting Table Workstation 制作台 工作站", storage:"Storage 容器 收纳",
-            ammo:"Ammo Ammunition 弹药",
-            accessory:"Accessory Accessories 饰品 配饰 配件",
-            head:"Head Helmet Armor 头部 头盔 护甲",
-            body:"Body Chest Armor 身体 胸甲 护甲",
-            legs:"Legs Armor 腿部 腿甲 护甲", summon:"Summon 召唤",
-            currency:"Currency 货币", hook:"Hooks 钩子 钩索",
-            material:"Material Materials 材料", ingredient:"Ingredients 食材 材料",
-            fishing_rod:"Fishing Rod 鱼竿 钓竿", spice:"Spices 香料 香辛料",
-            fish:"Fish 鱼", pet:"Pets 宠物", cable:"Cables 缆线",
-            portable_storage:"Portable Storage 便携储物", reforge:"Reforge 重铸",
-            map:"Maps 地图", rune:"Runes 符文", contract:"Contracts 契约",
-            instrument:"Instruments 乐器", mount:"Mounts 坐骑",
-            recipe:"Recipes Blueprints 配方 蓝图", cube_ritual:"Summon Ritual 召唤"
+            weapon:"Weapons|武器", tool:"Tools|工具", etc:"Miscellaneous|杂项|杂类",
+            building:"Buildings|建筑|建材", floor:"Floors|地板|地面",
+            throwable:"Throwables|投掷物", usable:"Usable|可用物品",
+            crafting_table:"Crafting Table|Workstation|制作台|工作站", storage:"Storage|容器|收纳",
+            ammo:"Ammo|Ammunition|弹药",
+            accessory:"Accessory|Accessories|饰品|配饰|配件",
+            head:"Head|Helmet|Armor|头部|头盔|护甲",
+            body:"Body|Chest Armor|身体|胸甲|护甲",
+            legs:"Legs|Armor|腿部|腿甲|护甲", summon:"Summon|召唤",
+            currency:"Currency|货币", hook:"Hooks|钩子|钩索",
+            material:"Material|Materials|材料", ingredient:"Ingredients|食材|材料",
+            fishing_rod:"Fishing Rod|鱼竿|钓竿", spice:"Spices|香料|香辛料",
+            fish:"Fish|鱼", pet:"Pets|宠物", cable:"Cables|缆线",
+            portable_storage:"Portable Storage|便携储物", reforge:"Reforge|重铸",
+            map:"Maps|地图", rune:"Runes|符文", contract:"Contracts|契约",
+            instrument:"Instruments|乐器", mount:"Mounts|坐骑",
+            recipe:"Recipes|Blueprints|配方|蓝图", cube_ritual:"Summon Ritual|召唤"
         });
     }
     var _tags = variable_global_get("__JEI_ItemTypeTags");
@@ -62,67 +71,148 @@ function JEI_ItemNamespace(_key) {
     return _at > 1 ? string_copy(_key, 1, _at - 1) : "";
 }
 
+function JEI_NewSearchMetadataContext() {
+    return {items:JEI_AcquisitionDB("ITEM"), types:JEI_AcquisitionDB("ITEM_TYPE"), taggedTypes:{},
+        blueprintTooltip:undefined, chinese:JEI_Locale() == 1, shareGroups:JEI_API().searchMetadata == JEI_DefaultSearchMetadata};
+}
+
+function JEI_SearchTypeMetadata(_context, _typeId) {
+    var _key = string(_typeId);
+    var _memo = variable_struct_get(_context.taggedTypes, _key);
+    if (is_struct(_memo)) return _memo;
+    var _type = JEI_SearchScalar(_typeId ?? "Etc");
+    var _record = JEI_AcquisitionRecord(_context.types, _typeId);
+    var _name = JEI_Description(JEI_AcquisitionField(_context.types, _record, "name", ""));
+    var _aliases = JEI_ItemTypeTags(_type);
+    var _labels = [];
+    var _parts = string_split(_aliases, "|", true);
+    for (var _i = 0; _i < array_length(_parts); _i++) {
+        var _alias = _parts[_i];
+        if ((string_byte_length(_alias) != string_length(_alias)) == _context.chinese) array_push(_labels, _alias);
+    }
+    _memo = {name:_name, category:_type + " " + _name + " " + string_replace_all(_aliases, "|", " "), labels:_labels, groups:{}};
+    variable_struct_set(_context.taggedTypes, _key, _memo);
+    return _memo;
+}
+
 function JEI_DefaultSearchMetadata(_s, _id, _row) {
+    var _context = _s.searchMetadataContext;
+    if (is_undefined(_context)) _context = JEI_NewSearchMetadataContext();
     var _origin = JEI_IsRitual(_id) ? "" : JEI_ItemNamespace(string(_row[1]));
     if (_origin == "" && is_string(_row[0])) _origin = JEI_ItemNamespace(_row[0]);
     if (_origin == "") _origin = "Tinkerlands";
     var _mod = _origin == "Tinkerlands" ? "Tinkerlands 原版 原版遊戲 vanilla" : _origin;
-    var _db = JEI_AcquisitionDB("ITEM");
-    var _descriptionRow = JEI_IsBlueprint(_id) ? JEI_BlueprintTemplate() : _row;
-    var _tooltip = JEI_Description(JEI_AcquisitionField(_db, _descriptionRow, "description", ""));
+    var _db = _context.items;
+    var _blueprint = JEI_IsBlueprint(_id);
+    var _tooltip = _blueprint ? _context.blueprintTooltip : undefined;
+    if (is_undefined(_tooltip)) {
+        var _descriptionRow = _blueprint ? JEI_BlueprintTemplate() : _row;
+        _tooltip = JEI_Description(JEI_AcquisitionField(_db, _descriptionRow, "description", ""));
+        if (_blueprint) _context.blueprintTooltip = _tooltip;
+    }
     if (string_pos("{refAffixNam}", _tooltip) > 0) {
         var _affix = JEI_ReforgeAffixName(_row);
-        if (_affix != "") _tooltip = string_replace_all(_tooltip, "{refAffixNam}", _affix);
+        if (_affix != "") _tooltip = JEI_Description(string_replace_all(_tooltip, "{refAffixNam}", _affix));
     }
-    var _type = JEI_SearchScalar(JEI_AcquisitionField(_db, _row, "type", "Etc"));
-    var _types = JEI_AcquisitionDB("ITEM_TYPE");
-    var _typeRow = JEI_AcquisitionRecord(_types, JEI_AcquisitionField(_db, _row, "type"));
-    var _typeName = JEI_Description(JEI_AcquisitionField(_types, _typeRow, "name", ""));
-    var _category = _type + " " + _typeName + " " + JEI_ItemTypeTags(_type) + " " + JEI_SearchScalar(JEI_AcquisitionField(_db, _row, "folder", ""));
-    var _tags = _category + " " + JEI_SearchScalar(JEI_AcquisitionField(_db, _row, "tags", ""));
-    if (JEI_AcquisitionField(_db, _row, "is_material", false)) _tags += " Material Materials 材料";
-    return {modName: _mod, modDisplayName: _origin, tooltip: _tooltip, tags: _tags, category: _category};
-}
-
-function JEI_BuildSearch(_s) {
-    _s.searchDocs = {};
-    _s.tooltipCache = undefined;
-    _s.pinyinEnabled = true;
-    JEI_SearchIndexStart(_s);
-    for (var _i = 0; _i < array_length(_s.items); _i++) JEI_BuildSearchRow(_s, _s.items[_i]);
+    var _type = JEI_SearchTypeMetadata(_context, JEI_AcquisitionField(_db, _row, "type"));
+    var _folder = JEI_AcquisitionField(_db, _row, "folder", "");
+    var _nativeTags = JEI_AcquisitionField(_db, _row, "tags", "");
+    var _material = JEI_AcquisitionField(_db, _row, "is_material", false);
+    // Native rows sharing these fields use identical category strings and labels.
+    var _key = _context.shareGroups && is_string(_folder) && is_string(_nativeTags)
+        ? json_stringify([_folder, _nativeTags, _material]) : undefined;
+    var _group = is_undefined(_key) ? undefined : variable_struct_get(_type.groups, _key);
+    if (is_undefined(_group)) {
+        var _category = _type.category + " " + JEI_SearchScalar(_folder);
+        var _tags = _category + " " + JEI_SearchScalar(_nativeTags);
+        var _labels = [_type.name, _folder, _nativeTags];
+        array_copy(_labels, 3, _type.labels, 0, array_length(_type.labels));
+        if (_material) {
+            _tags += " Material Materials 材料";
+            array_push(_labels, _context.chinese ? "材料" : "Material");
+        }
+        _group = {category:_category, tags:_tags, labels:_labels,
+            searchCategory:string_lower(_category), searchTags:string_lower(_tags)};
+        if (!is_undefined(_key)) variable_struct_set(_type.groups, _key, _group);
+    }
+    return {modName:_mod, modDisplayName:_origin, tooltip:_tooltip, tags:_group.tags, category:_group.category,
+        tagLabels:_group.labels, indexGroup:_group};
 }
 
 function JEI_BuildSearchRow(_s, _id) {
-    var _fn = JEI_API().searchMetadata; var _row = JEI_ItemRow(_id); var _m = _fn(_s, _id, _row);
+    var _api = JEI_API();
+    var _fn = _api.searchMetadata; var _row = JEI_ItemRow(_id); var _m = _fn(_s, _id, _row);
+    var _default = _fn == JEI_DefaultSearchMetadata;
     if (!is_struct(_m)) _m = {};
     var _nativeId = _row[0];
     var _doc = {id:_id, hidden:JEI_DevelopmentItem(_s, _id), name:"", displayName:undefined, rawName:undefined,
         template:false, internalKey:"", pinyin:"", pinyinEnabled:false, modName:"", tooltip:"", tags:"", category:"",
         nativeId:!JEI_IsRitual(_id) && (JEI_Number(_nativeId) || is_string(_nativeId)) ? string_lower(string(_nativeId)) : ""};
-    JEI_UpdateSearchName(_id, _doc, _s.pinyinEnabled);
-    _doc.description = variable_struct_exists(_m, "tooltip") ? JEI_Description(_m.tooltip) : "";
-    _doc.tooltip = string_lower(_doc.description);
-    _doc.origin = variable_struct_exists(_m, "modDisplayName") ? JEI_SearchScalar(_m.modDisplayName) : (variable_struct_exists(_m, "modName") ? JEI_SearchScalar(_m.modName) : "Tinkerlands");
-    var _fields = ["modName", "tags", "category"];
-    for (var _k = 0; _k < array_length(_fields); _k++) {
-        var _field = _fields[_k];
-        if (variable_struct_exists(_m, _field)) variable_struct_set(_doc, _field, string_lower(JEI_SearchScalar(variable_struct_get(_m, _field))));
+    var _aliases = variable_struct_get(_api.itemAliases, string(_row[1]));
+    if (is_array(_aliases)) {
+        var _text = "";
+        for (var _i = 0; _i < array_length(_aliases); _i++) {
+            var _alias = _aliases[_i];
+            _text += " " + _alias;
+            if (_s.pinyinEnabled) _text += " " + JEI_Pinyin(_alias);
+        }
+        _doc.aliasText = string_lower(_text);
     }
-    if (variable_struct_exists(_m, "modDisplayName")) _doc.modName += " " + string_lower(_doc.origin);
+    JEI_UpdateSearchName(_default ? _row : JEI_ItemRow(_id), _doc, _s.pinyinEnabled);
+    if (_default) {
+        _doc.description = _m.tooltip;
+        _doc.origin = _m.modDisplayName;
+        _doc.modName = string_lower(_m.modName) + " " + string_lower(_doc.origin);
+        _doc.category = _m.indexGroup.searchCategory;
+        _doc.tags = _m.indexGroup.searchTags;
+        _doc.tagLabels = _m.tagLabels;
+    } else {
+        _doc.description = variable_struct_exists(_m, "tooltip") ? JEI_Description(_m.tooltip) : "";
+        _doc.origin = variable_struct_exists(_m, "modDisplayName") ? JEI_SearchScalar(_m.modDisplayName) : (variable_struct_exists(_m, "modName") ? JEI_SearchScalar(_m.modName) : "Tinkerlands");
+        var _fields = ["modName", "tags", "category"];
+        for (var _k = 0; _k < array_length(_fields); _k++) {
+            var _field = _fields[_k];
+            if (variable_struct_exists(_m, _field)) variable_struct_set(_doc, _field, string_lower(JEI_SearchScalar(variable_struct_get(_m, _field))));
+        }
+        _doc.tagLabels = variable_struct_get(_m, "tags");
+        if (variable_struct_exists(_m, "modDisplayName")) _doc.modName += " " + string_lower(_doc.origin);
+    }
+    _doc.tooltip = string_lower(_doc.description);
     variable_struct_set(_s.searchDocs, string(_id), _doc);
     JEI_SearchIndexAdd(_s, _doc);
 }
 
-function JEI_UpdateSearchName(_id, _doc, _pinyinEnabled) {
-    var _name = JEI_Name(_id); var _key = string(JEI_ItemRow(_id)[1]);
+function JEI_AddTagQueries(_doc, _labels, _result) {
+    if (is_array(_labels)) {
+        for (var _i = 0; _i < array_length(_labels); _i++) JEI_AddTagQueries(_doc, _labels[_i], _result);
+        return;
+    }
+    var _label = string_trim(JEI_SearchScalar(_labels));
+    if (_label == "" || string_pos(chr(34), _label) || string_pos(chr(10), _label) || string_pos(chr(13), _label)) return;
+    var _query = "#" + _label;
+    if (string_pos(" ", _label) || string_pos("　", _label) || string_pos(chr(9), _label) ||
+        string_pos("|", _label) || string_pos("｜", _label)) _query = "#" + chr(34) + _label + chr(34);
+    var _key = string_lower(_query);
+    if (!variable_struct_exists(_result.seen, _key) && JEI_SearchMatches(_doc, JEI_ParseSearch(_query))) {
+        variable_struct_set(_result.seen, _key, true);
+        array_push(_result.queries, _query);
+    }
+}
+
+function JEI_UpdateSearchName(_row, _doc, _pinyinEnabled) {
+    var _name = JEI_LocalizedItemName(_row); var _key = string(_row[1]);
     if (_doc.displayName == _name && _doc.internalKey == _key && _doc.pinyinEnabled == _pinyinEnabled) return;
+    if (!is_undefined(_doc.displayName)) variable_struct_remove(_doc, "catalogOrderKey");
     _doc.displayName = _name; _doc.internalKey = _key;
-    _doc.rawName = JEI_ItemRow(_id)[2];
+    _doc.resourceKey = string_lower(_key);
+    _doc.rawName = _row[2];
     _doc.template = string_pos("{$refMob}", _doc.rawName) > 0 || string_pos("affix_scroll_", _key) == 1 || _key == "reforge_useless";
     _doc.pinyinEnabled = _pinyinEnabled;
     _doc.pinyin = _pinyinEnabled ? JEI_Pinyin(_name) : "";
     _doc.name = string_lower(_name + " " + _key + " " + _doc.pinyin);
     if (string_pos("v", _doc.pinyin) > 0) _doc.name += " " + string_replace_all(_doc.pinyin, "v", "ü");
+    var _aliases = variable_struct_get(_doc, "aliasText");
+    if (!is_undefined(_aliases)) _doc.name += _aliases;
 }
 
 // Spaces AND terms, | OR branches. Quotes protect spaces and separators.
@@ -150,6 +240,7 @@ function JEI_ParseSearch(_text, _developer = false) {
                     if (_prefix == "#" || _prefix == "＃") _field = "tags";
                     if (_prefix == "$" || _prefix == "＄") _field = "tooltip";
                     if (_prefix == "%" || _prefix == "％") _field = "category";
+                    if (_prefix == "&" || _prefix == "＆") _field = "resourceKey";
                     if (_field != "name") _token = string_delete(_token, 1, 1);
                     else if (_developer) {
                         var _idPrefix = string_copy(_token, 1, 3);

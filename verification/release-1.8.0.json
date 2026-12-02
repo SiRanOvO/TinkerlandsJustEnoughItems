@@ -1,0 +1,53 @@
+{
+  "version": "1.8.0",
+  "steam_build_id": "27061276",
+  "package_sha256": "b7e2c43b40d9728d32e1a42468eebbfc406bb4f71215782041da37533896fc81",
+  "passed": 551,
+  "checks": {
+    "engine-tests": 186,
+    "input-tests": 64,
+    "search-tests": 76,
+    "font-state-tests": 3,
+    "ime-tests": 8,
+    "performance-probe": 62,
+    "cache-tests": 46,
+    "ui-preview": 4,
+    "world-ui": 27,
+    "world-ui-saved": 28,
+    "cold/cold-world": 1,
+    "upgrade/cache-tests": 46
+  },
+  "tested_languages": [
+    "english",
+    "spanish",
+    "french",
+    "german",
+    "portuguese",
+    "japanese",
+    "korean",
+    "chinese_traditional",
+    "chinese_simplified",
+    "russian"
+  ],
+  "coexisting_packages": [
+    "Modlist_v1.4.3.zip",
+    "SiRans_QoL_1.0.0.zip"
+  ],
+  "cold_start": {
+    "world_to_clickable_result_ms": 704.556,
+    "click_to_complete_first_frame_ms": 15.12,
+    "save_selection_to_clickable_result_ms": 4551.991,
+    "item": "Copper Helmet",
+    "ingredients": "6 Copper Ingots",
+    "empty_user_cache": true
+  },
+  "candidate_comparison": {
+    "sha256": "388b122f178095b36966bc429c62840fa36641d49a45b88029808f07d7ee2394",
+    "verified_engine_assertions": 818,
+    "verified_interaction_replays": 8,
+    "archive_entries": 15,
+    "functional_payload_matches_candidate": true
+  },
+  "public_source_rebuild_matches_all_members": true,
+  "original_game_mods_saves_unchanged_during_tests": true
+}

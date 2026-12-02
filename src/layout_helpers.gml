@@ -1,0 +1,225 @@
+function JEI_Rect(_x, _y, _w, _h) { return [_x, _y, _x + _w, _y + _h]; }
+function JEI_SurfaceColor() { return make_color_rgb(25, 22, 30); }
+function JEI_PanelInk() { return make_color_rgb(252, 240, 224); }
+function JEI_ClampColumns(_count) { return clamp(floor(_count), 4, 12); }
+function JEI_SidebarWidth(_z, _cols) { return (44 + 48 * _cols) * _z; }
+
+function JEI_CatalogOverlaps(_rect, _areas) {
+    for (var _i = 0; _i < array_length(_areas); _i++) {
+        var _a = _areas[_i];
+        if (_rect[0] < _a[2] && _rect[2] > _a[0] && _rect[1] < _a[3] && _rect[3] > _a[1]) return true;
+    }
+    return false;
+}
+
+function JEI_CatalogExcludedPoint(_l, _x, _y) {
+    for (var _i = 0; _i < array_length(_l.exclusions); _i++)
+        if (JEI_Hit(_l.exclusions[_i], _x, _y)) return true;
+    return false;
+}
+
+function JEI_CatalogPagerSpan(_left, _right, _top, _height, _minimum, _areas) {
+    var _free = [[_left, _right]];
+    for (var _i = 0; _i < array_length(_areas); _i++) {
+        var _a = _areas[_i];
+        if (_a[1] >= _top + _height || _a[3] <= _top) continue;
+        var _next = [];
+        for (var _j = 0; _j < array_length(_free); _j++) {
+            var _part = _free[_j];
+            if (_a[0] >= _part[1] || _a[2] <= _part[0]) array_push(_next, _part);
+            else {
+                if (_a[0] - _part[0] >= _minimum) array_push(_next, [_part[0], _a[0]]);
+                if (_part[1] - _a[2] >= _minimum) array_push(_next, [_a[2], _part[1]]);
+            }
+        }
+        _free = _next;
+    }
+    var _best = undefined;
+    var _width = _minimum;
+    for (var _i = 0; _i < array_length(_free); _i++) {
+        var _part = _free[_i];
+        var _span = _part[1] - _part[0];
+        if (_span >= _width) { _best = _part; _width = _span; }
+    }
+    return _best;
+}
+
+function JEI_CatalogSlotPosition(_l, _index) {
+    if (is_undefined(_l.catalogSlots))
+        return [(_index mod _l.cols) * _l.slot, (_index div _l.cols) * _l.slot];
+    return _l.catalogSlots[_index];
+}
+
+function JEI_ApplyCatalogExclusions(_s, _l) {
+    _l.exclusions = [];
+    _l.catalogSlots = undefined;
+    _l.showCatalogPager = true;
+    _l.showCatalogFooter = true;
+    _l.catalogPageX = _l.w / 2;
+    if (!_s.open) return;
+    var _areas = JEI_ExternalGuiExclusionAreas();
+    for (var _i = 0; _i < array_length(_areas); _i++) {
+        if (JEI_CatalogOverlaps(_l.sidebar, [_areas[_i]])) array_push(_l.exclusions, _areas[_i]);
+    }
+    if (array_length(_l.exclusions) == 0) return;
+
+    // Use a single cached slot map for drawing, paging and input. Keep the
+    // advertised sidebar width unchanged so Storage layout never feeds back.
+    var _key = string([_l.gw, _l.gh, _l.cols, _l.grid, _l.exclusions]);
+    var _cache = _s.catalogExclusionLayout;
+    if (!is_struct(_cache) || _cache.key != _key) {
+        var _z = _l.z;
+        var _pagerY = _l.previous[1];
+        var _footerY = _l.search[1];
+        var _top = _l.grid[1];
+        var _end = _l.search[1] - 10 * _z;
+        while (_footerY >= _l.previous[1] && JEI_CatalogOverlaps(
+            JEI_Rect(_l.search[0], _footerY, _l.toggle[2] - _l.search[0], 46 * _z), _l.exclusions))
+            _footerY -= 48 * _z;
+        if (_footerY >= _l.previous[1]) _end = _footerY - 10 * _z;
+        var _pagerSpan = undefined;
+        while (_pagerY + 30 * _z <= _end) {
+            _pagerSpan = JEI_CatalogPagerSpan(_l.previous[0], _l.next[2], _pagerY, 30 * _z, 164 * _z, _l.exclusions);
+            if (!is_undefined(_pagerSpan)) break;
+            _pagerY += 48 * _z;
+        }
+        if (!is_undefined(_pagerSpan)) _top = max(_top, _pagerY + 36 * _z);
+        var _slots = []; var _ordinals = [];
+        var _topOffset = _top - _l.grid[1];
+        var _rows = max(0, floor((_end - _top) / _l.slot));
+        for (var _row = 0; _row < _rows; _row++) for (var _col = 0; _col < _l.cols; _col++) {
+            var _dx = _col * _l.slot;
+            var _dy = _topOffset + _row * _l.slot;
+            if (!JEI_CatalogOverlaps(JEI_Rect(_l.grid[0] + _dx, _l.grid[1] + _dy, _l.slot, _l.slot), _l.exclusions)) {
+                array_push(_ordinals, array_length(_slots));
+                array_push(_slots, [_dx, _dy]);
+            } else array_push(_ordinals, -1);
+        }
+        _cache = {key:_key, slots:_slots, ordinals:_ordinals, top:_top, pagerSpan:_pagerSpan,
+            footer:_footerY >= _l.previous[1], pagerY:_pagerY, footerY:_footerY};
+        _s.catalogExclusionLayout = _cache;
+    }
+    _l.catalogSlots = _cache.slots;
+    _l.catalogExclusionMap = _cache;
+    _l.capacity = array_length(_cache.slots);
+    _l.grid[3] = _l.gh;
+    _l.showCatalogPager = !is_undefined(_cache.pagerSpan);
+    _l.showCatalogFooter = _cache.footer;
+    if (_l.showCatalogPager) {
+        var _span = _cache.pagerSpan;
+        _l.catalogPageX = (_span[0] + _span[1]) / 2;
+        _l.previous = JEI_Rect(_span[0], _cache.pagerY, 34 * _l.z, 30 * _l.z);
+        _l.next = JEI_Rect(_span[1] - 34 * _l.z, _cache.pagerY, 34 * _l.z, 30 * _l.z);
+    } else {
+        _l.previous = [0,0,0,0];
+        _l.next = [0,0,0,0];
+    }
+    _l.search = _cache.footer ? JEI_Rect(_l.search[0], _cache.footerY, _l.search[2] - _l.search[0], 46 * _l.z) : [0,0,0,0];
+    _l.toggle = _cache.footer ? JEI_Rect(_l.toggle[0], _cache.footerY, 40 * _l.z, 46 * _l.z) : [0,0,0,0];
+}
+
+function JEI_LayoutSourceRows(_l, _entries, _px, _y, _offset, _limit) {
+    var _z = _l.z;
+    var _count = min(_limit, array_length(_entries) - _offset);
+    for (var _i = 0; _i < _count; _i++) {
+        var _entry = _entries[_offset + _i];
+        var _width = _l.storageModal && _l.variants > 0 ? 550 : 600;
+        var _rect = JEI_Rect(_px + 25 * _z, _y + _i * 55 * _z, _width * _z, 51 * _z);
+        if (variable_struct_exists(_entry, "source")) array_push(_l.sourceSlots, {rect:_rect, source:_entry.source});
+        else array_push(_l.sourceGroups, {rect:_rect, kind:_entry.kind, expanded:_entry.expanded});
+    }
+}
+
+function JEI_SettingsSections(_tab) {
+    if (_tab == 0) return [
+        ["settings_item_list", [["columns",40], ["catalogOrder",40], ["editCatalog",54]]],
+        ["settings_gameplay", [["autoPause",52]]],
+        ["settings_advanced", [["developer",54]]]];
+    return [
+        ["settings_lookup", [["recipes",36], ["uses",36]]],
+        ["settings_list_search", [["overlay",36], ["search",36], ["previous",36], ["next",36]]],
+        ["settings_advanced", [["copy_recipe",36]]]];
+}
+
+function JEI_LayoutSettings(_s, _l, _x, _y) {
+    var _z = _l.z;
+    _l.panel = _l.popup;
+    _l.tabs = [JEI_Rect(_x + 28 * _z, _y + 89 * _z, 294 * _z, 38 * _z),
+        JEI_Rect(_x + 328 * _z, _y + 89 * _z, 294 * _z, 38 * _z)];
+    var _bodyTop = 142; var _bodyBottom = 462;
+    _l.configViewport = [_x + 28 * _z, _y + _bodyTop * _z, _x + 609 * _z, _y + _bodyBottom * _z];
+    var _sections = JEI_SettingsSections(_s.configTab);
+    var _content = 4;
+    for (var _i = 0; _i < array_length(_sections); _i++) {
+        _content += 24 + (_i > 0 ? 13 : 0);
+        var _entries = _sections[_i][1];
+        for (var _j = 0; _j < array_length(_entries); _j++) _content += _entries[_j][1];
+    }
+    var _visible = _bodyBottom - _bodyTop;
+    var _max = max(0, _content - _visible);
+    _l.configScrollMax = _max;
+    var _offset = clamp(_s.configScroll[_s.configTab], 0, _max);
+    _s.configScroll[@ _s.configTab] = _offset;
+    _l.configTrack = JEI_Rect(_x + 615 * _z, _l.configViewport[1], 10 * _z, _visible * _z);
+    _l.configThumb = undefined;
+    if (_max > 0) {
+        var _thumb = max(18, _visible * _visible / _content);
+        _l.configThumb = JEI_Rect(_l.configTrack[0], _l.configTrack[1] + (_visible - _thumb) * _z * _offset / _max, 10 * _z, _thumb * _z);
+    }
+    var _top = _l.configViewport[1] + 4 * _z - round(_offset * _z);
+    _l.configSections = [];
+    var _rows = {};
+    for (var _i = 0; _i < array_length(_sections); _i++) {
+        if (_i > 0) _top += 13 * _z;
+        array_push(_l.configSections, {label:_sections[_i][0], y:_top + 9 * _z});
+        _top += 24 * _z;
+        var _entries = _sections[_i][1];
+        for (var _j = 0; _j < array_length(_entries); _j++) {
+            var _entry = _entries[_j];
+            variable_struct_set(_rows, _entry[0], JEI_Rect(_l.configViewport[0], _top, 581 * _z, _entry[1] * _z));
+            _top += _entry[1] * _z;
+        }
+    }
+    if (_s.configTab == 0) {
+        _l.columnsRow = _rows.columns;
+        _l.catalogOrder = _rows.catalogOrder;
+        _l.editCatalog = _rows.editCatalog;
+        array_push(_l.options, _rows.autoPause);
+        _l.developer = _rows.developer;
+        var _arrowsY = (_l.columnsRow[1] + _l.columnsRow[3]) / 2 - 15 * _z;
+        _l.columnControls = [JEI_Rect(_x + 495 * _z, _arrowsY, 26 * _z, 30 * _z),
+            JEI_Rect(_x + 580 * _z, _arrowsY, 26 * _z, 30 * _z)];
+    } else {
+        var _names = JEI_BindingNames();
+        for (var _i = 0; _i < array_length(_names); _i++)
+            array_push(_l.bindings, variable_struct_get(_rows, _names[_i]));
+    }
+}
+
+function JEI_DetailTagLayout(_s, _z) {
+    var _doc = variable_struct_get(_s.searchDocs, string(_s.selected));
+    var _scale = 1.85 * _z * _s.settings.font;
+    var _language = JEI_Locale();
+    if (!is_struct(_doc) || _doc.hidden && !_s.developer ||
+        !_s.editCatalog && _s.settings.hiddenCount > 0 && JEI_UserHidden(_s, _s.selected)) return {lines:[]};
+    var _cached = _s.detailTagLayout;
+    if (is_struct(_cached) && _cached.doc == _doc && _cached.scale == _scale && _cached.language == _language) return _cached;
+    var _layout = {doc:_doc, scale:_scale, language:_language, lines:[]};
+    _s.detailTagLayout = _layout;
+    var _tags = {queries:[], seen:{}};
+    JEI_AddTagQueries(_doc, _doc.tagLabels, _tags);
+    var _width = 596 * _z;
+    var _line = "";
+    for (var _i = 0; _i < array_length(_tags.queries); _i++) {
+        var _tag = _tags.queries[_i];
+        if (JEI_TextWidth(_tag, _scale, JEI_UIFont(_tag)) > _width) continue;
+        var _next = _line == "" ? _tag : _line + "   " + _tag;
+        if (JEI_TextWidth(_next, _scale, JEI_UIFont(_next)) > _width) {
+            array_push(_layout.lines, _line);
+            if (array_length(_layout.lines) == 3) return _layout;
+            _line = _tag;
+        } else _line = _next;
+    }
+    if (_line != "") array_push(_layout.lines, _line);
+    return _layout;
+}

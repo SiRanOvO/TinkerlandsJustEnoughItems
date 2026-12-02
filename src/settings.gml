@@ -1,61 +1,15 @@
-function JEI_SettingsText(_key, _mode) {
-    var _t = {
-        paused: ["Auto-paused", "自动暂停中"],
-        uses: ["Uses", "用途"],
-        no_uses: ["No recorded uses", "暂无已记录用途"],
-        general: ["General", "常规"],
-        shortcuts: ["Key bindings", "快捷键"],
-        auto_pause_short: ["Auto-pause", "自动暂停"],
-        singleplayer_only: ["Single-player only", "仅单人模式"],
-        developer_short: ["Developer mode", "开发者模式"],
-        developer_note: ["Leave this off if you are unsure what it does.", "如果你不知道这个开关是干什么的，请不要打开它"],
-        expand: ["Show", "展开"],
-        collapse: ["Hide", "收起"],
-        search_help: ["Search", "搜索"],
-        auto_pause: ["Pause with inventory (singleplayer)", "人物栏自动暂停（单人）"],
-        backdrop: ["Background opacity", "底衬深度"],
-        font_size: ["Text size", "字体大小"],
-        ime_fix: ["Keep borderless display while typing", "中文输入保持无边框全屏"],
-        reset: ["Restore defaults", "恢复默认设置"],
-        bind_recipes: ["Show recipes", "查看配方"],
-        bind_uses: ["Show uses", "查看用途"],
-        bind_overlay: ["Toggle list (inventory open)", "显示 / 隐藏列表（人物栏内）"],
-        bind_search: ["Focus search", "选中搜索框"],
-        bind_previous: ["Previous page", "上一页"],
-        bind_next: ["Next page", "下一页"],
-        press_key: ["Press a key... Esc cancels", "请按快捷键… Esc 取消"],
-        binding_conflict: ["Already assigned; choose another key", "此快捷键已使用，请换一个"],
-        binding_reserved: ["Reserved key; choose another", "此按键为保留键，请换一个"],
-        bind_tip: ["Click to rebind. Ctrl / Shift / Alt supported.", "点击修改，支持 Ctrl / Shift / Alt 组合"],
-        search_tip: ["Right click: clear   Up / Down: history", "右键清空；上 / 下方向键浏览搜索历史"],
-        search_names: ["Words: name or internal key; spaces mean AND", "关键词匹配名称；空格连接多个条件"],
-        search_pinyin: ["Chinese names: full pinyin or initials (fengmi / fm)", "中文名称：fengmi / fm"],
-        search_caret: ["Left / Right: caret; Home / End: start / end", "左 / 右移动光标；Home / End 跳到首尾"],
-        search_or: ["iron|gold   either term", "铁|金   匹配任意一项"],
-        search_not: ["iron -sword   exclude sword", "铁 -剑   排除包含“剑”的物品"],
-        search_quote: ["\"iron sword\"   match a phrase", "\"iron sword\"   匹配完整词组"],
-        search_mod: ["@mod   mod name / namespace; @vanilla for base game", "@模组名   按模组筛选；@原版 筛选原版"],
-        search_tags: ["#Accessories   item tags", "#饰品 / #Accessories   按物品标签搜索"],
-        search_tooltip: ["$text   description text", "$文字   匹配物品描述"],
-        search_category: ["%category   item category", "%类别   按物品类别筛选"],
-        search_id: ["id:32 or 32   exact item ID", "id:32 或 32   精确搜索物品 ID"],
-        transfer: ["Transfer ingredients", "填入材料"],
-        material_page: ["Ingredients", "材料"]
-    };
-    return variable_struct_exists(_t, _key) ? variable_struct_get(_t, _key)[_mode] : _key;
-}
-
 function JEI_DefaultSettings() {
-    return {autoPause: true, overlayEnabled: true, imeFix: true, opacity: 0.79, font: 1, bindings: {
+    return {autoPause: true, overlayEnabled: true, imeFix: true, opacity: 0.79, font: 1, columns: 8, catalogOrder: 0, hiddenItems: {}, hiddenCount: 0, bindings: {
         recipes: {key: 82, ctrl: false, shift: false, alt: false},
         uses: {key: 85, ctrl: false, shift: false, alt: false},
         overlay: {key: 79, ctrl: true, shift: false, alt: false},
         search: {key: 70, ctrl: true, shift: false, alt: false},
         previous: {key: 33, ctrl: false, shift: false, alt: false},
-        next: {key: 34, ctrl: false, shift: false, alt: false}}};
+        next: {key: 34, ctrl: false, shift: false, alt: false},
+        copy_recipe: {key: 67, ctrl: true, shift: false, alt: false}}};
 }
 
-function JEI_BindingNames() { return ["recipes", "uses", "overlay", "search", "previous", "next"]; }
+function JEI_BindingNames() { return ["recipes", "uses", "overlay", "search", "previous", "next", "copy_recipe"]; }
 
 function JEI_Settings() {
     if (variable_global_exists("__JEI_Settings")) return variable_global_get("__JEI_Settings");
@@ -67,6 +21,13 @@ function JEI_Settings() {
     _c.opacity = clamp(ini_read_real("ui", "opacity", 0.79), 0.6, 0.97);
     if (ini_read_real("ui", "styleRevision", 0) < 2 && (abs(_c.opacity - 0.90) < 0.001 || abs(_c.opacity - 0.82) < 0.001)) _c.opacity = 0.79;
     _c.font = clamp(ini_read_real("ui", "font", 1), 0.9, 1.2);
+    _c.columns = JEI_ClampColumns(ini_read_real("ui", "columns", 8));
+    _c.catalogOrder = clamp(floor(ini_read_real("ui", "catalogOrder", 0)), 0, 2);
+    var _count = ini_read_real("hiddenCatalog", "count", 0);
+    for (var _i = 0; _i < _count; _i++) {
+        var _key = ini_read_string("hiddenCatalog", "item" + string(_i), "");
+        if (_key != "") variable_struct_set(_c.hiddenItems, _key, true);
+    }
     var _names = JEI_BindingNames();
     for (var _i = 0; _i < array_length(_names); _i++) {
         var _n = _names[_i];
@@ -79,8 +40,28 @@ function JEI_Settings() {
         variable_struct_set(_c.bindings, _n, _b);
     }
     ini_close();
+    _c.hiddenCount = array_length(variable_struct_get_names(_c.hiddenItems));
     variable_global_set("__JEI_Settings", _c);
     return _c;
+}
+
+function JEI_UserHidden(_s, _id) {
+    var _doc = variable_struct_get(_s.searchDocs, string(_id));
+    return is_struct(_doc) && variable_struct_exists(_s.settings.hiddenItems, _doc.internalKey);
+}
+
+function JEI_ToggleUserHidden(_s, _id) {
+    var _key = JEI_ItemRow(_id)[1];
+    var _hidden = _s.settings.hiddenItems;
+    if (variable_struct_exists(_hidden, _key)) variable_struct_remove(_hidden, _key);
+    else variable_struct_set(_hidden, _key, true);
+    var _keys = variable_struct_get_names(_hidden);
+    _s.settings.hiddenCount = array_length(_keys);
+    ini_open("jei.ini");
+    ini_write_real("hiddenCatalog", "count", _s.settings.hiddenCount);
+    for (var _i = 0; _i < array_length(_keys); _i++) ini_write_string("hiddenCatalog", "item" + string(_i), _keys[_i]);
+    ini_close();
+    JEI_ApplyCatalogVisibility(_s);
 }
 
 function JEI_SaveSettings(_s) {
@@ -93,6 +74,8 @@ function JEI_SaveSettings(_s) {
     ini_write_real("ui", "opacity", _c.opacity);
     ini_write_real("ui", "styleRevision", 2);
     ini_write_real("ui", "font", _c.font);
+    ini_write_real("ui", "columns", _c.columns);
+    ini_write_real("ui", "catalogOrder", _c.catalogOrder);
     var _names = JEI_BindingNames();
     for (var _i = 0; _i < array_length(_names); _i++) {
         var _n = _names[_i];
@@ -148,14 +131,59 @@ function JEI_AssignBinding(_s, _name, _b) {
 }
 
 function JEI_ConfigClick(_s, _l, _input) {
-    if (!_input.leftPressed) return;
-    if (_s.configTab == 0) {
-        if (JEI_Hit(_l.tabs[1], _input.x, _input.y)) { _s.configTab = 1; _s.bindingNotice = ""; }
-        else if (JEI_Hit(_l.options[0], _input.x, _input.y)) { _s.settings.autoPause = !_s.settings.autoPause; JEI_SaveSettings(_s); }
-        else if (JEI_Hit(_l.developer, _input.x, _input.y)) JEI_ToggleDeveloper(_s);
+    var _x = _input.x; var _y = _input.y;
+    var _tab = _s.configTab;
+    var _inside = JEI_Hit(_l.configViewport, _x, _y);
+    var _track = _l.configTrack;
+    var _thumb = _l.configThumb;
+    var _onTrack = !is_undefined(_thumb) && JEI_Hit(_track, _x, _y);
+    if (_l.configScrollMax > 0 && _input.wheel != 0 && (_inside || _onTrack)) {
+        _s.configScroll[@ _tab] = clamp(_s.configScroll[_tab] + _input.wheel * 44, 0, _l.configScrollMax);
         return;
     }
-    if (JEI_Hit(_l.tabs[0], _input.x, _input.y)) { _s.configTab = 0; _s.binding = ""; return; }
+    if (_onTrack && _input.leftPressed) {
+        _s.configScrollDrag = JEI_Hit(_thumb, _x, _y) ? _y - _thumb[1] : (_thumb[3] - _thumb[1]) / 2;
+    }
+    if (!is_undefined(_s.configScrollDrag) && !is_undefined(_thumb)) {
+        var _travel = (_track[3] - _track[1]) - (_thumb[3] - _thumb[1]);
+        _s.configScroll[@ _tab] = clamp((_y - _track[1] - _s.configScrollDrag) / _travel, 0, 1) * _l.configScrollMax;
+        return;
+    }
+    if (!_input.leftPressed) return;
+    for (var _i = 0; _i < array_length(_l.tabs); _i++) {
+        if (!JEI_Hit(_l.tabs[_i], _input.x, _input.y)) continue;
+        if (_s.configTab != _i) {
+            _s.configTab = _i;
+            _s.binding = "";
+            _s.bindingNotice = "";
+        }
+        return;
+    }
+    if (!_inside) return;
+    if (_s.configTab == 0) {
+        if (JEI_Hit(_l.options[0], _input.x, _input.y)) { _s.settings.autoPause = !_s.settings.autoPause; JEI_SaveSettings(_s); }
+        else if (JEI_Hit(_l.developer, _input.x, _input.y)) JEI_ToggleDeveloper(_s);
+        else if (JEI_Hit(_l.editCatalog, _input.x, _input.y)) {
+            _s.editCatalog = !_s.editCatalog;
+            _s.page = 0;
+            JEI_ApplyCatalogVisibility(_s);
+        } else if (JEI_Hit(_l.catalogOrder, _input.x, _input.y)) {
+            _s.settings.catalogOrder = (_s.settings.catalogOrder + 1) mod 3;
+            _s.page = 0;
+            JEI_ApplyCatalogVisibility(_s);
+            JEI_SaveSettings(_s);
+        } else {
+            var _delta = JEI_Hit(_l.columnControls[0], _input.x, _input.y) ? -1 :
+                (JEI_Hit(_l.columnControls[1], _input.x, _input.y) ? 1 : 0);
+            var _cols = JEI_ClampColumns(_s.settings.columns + _delta);
+            if (_cols != _s.settings.columns) {
+                _s.settings.columns = _cols;
+                _s.page = floor(_s.page * _l.capacity / (_l.rows * _cols));
+                JEI_SaveSettings(_s);
+            }
+        }
+        return;
+    }
     var _names = JEI_BindingNames();
     for (var _i = 0; _i < array_length(_names); _i++) {
         if (JEI_Hit(_l.bindings[_i], _input.x, _input.y)) { _s.binding = _names[_i]; _s.bindingNotice = ""; return; }

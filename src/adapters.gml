@@ -1,13 +1,35 @@
 // Public extension surface v1. Native schema assumptions are centralized here.
 function JEI_API() {
     if (!variable_global_exists("__JEI_API")) {
-        variable_global_set("__JEI_API", {version: 1, providers: [], revision: 0,
+        variable_global_set("__JEI_API", {version: 1, providers: [], revision: 0, itemAliases: {},
             registerRecipeProvider: JEI_RegisterRecipeProvider, refresh: JEI_Refresh,
+            registerItemAliases: JEI_RegisterItemAliases,
             getRecipes: JEI_GetRecipes, getUses: JEI_GetUses, toolbarAction: JEI_DefaultToolbarAction,
             itemPolicy: JEI_DefaultItemPolicy, searchMetadata: JEI_DefaultSearchMetadata,
-            runtime: JEI_Runtime(), transferRecipe: undefined, capabilities: ["overlay", "uses", "search_v2", "bindings", "pause"]});
+            runtime: JEI_Runtime(), transferRecipe: undefined, setSearchQuery: JEI_SetExternalSearch,
+            getSearchQuery: JEI_GetExternalSearch, sidebarWidth: JEI_ExternalSidebarWidth, supportsGuiExclusions: true,
+            isSearchEditing: JEI_ExternalSearchEditing, getSearchMatches: JEI_ExternalSearchMatches,
+            capabilities: ["overlay", "uses", "search_v2", "bindings", "pause", "external_search", "search_aliases"]});
     }
     return variable_global_get("__JEI_API");
+}
+
+function JEI_RegisterItemAliases(_itemKey, _aliases) {
+    if (!is_string(_itemKey) || _itemKey == "" || !is_array(_aliases)) return false;
+    var _normalized = [];
+    for (var _i = 0; _i < array_length(_aliases); _i++) {
+        if (!is_string(_aliases[_i])) return false;
+        var _alias = string_lower(string_trim(_aliases[_i]));
+        // The packed search index uses these two characters as record delimiters.
+        if (string_pos(chr(30), _alias) || string_pos(chr(31), _alias)) return false;
+        if (_alias != "") array_push(_normalized, _alias);
+    }
+    var _api = JEI_API();
+    if (array_length(_normalized) > 0) variable_struct_set(_api.itemAliases, _itemKey, _normalized);
+    else if (variable_struct_exists(_api.itemAliases, _itemKey)) variable_struct_remove(_api.itemAliases, _itemKey);
+    else return true;
+    _api.revision += 1;
+    return true;
 }
 
 function JEI_RegisterRecipeProvider(_key, _callback) {
@@ -27,6 +49,158 @@ function JEI_Refresh() { JEI_Rebuild(JEI_State()); }
 function JEI_GetRecipes(_id) { return JEI_Recipes(JEI_State(), _id); }
 function JEI_GetUses(_id) { return JEI_Uses(JEI_State(), _id); }
 
+function JEI_RecipeIdText(_recipe) {
+    var _id = variable_struct_get(_recipe, "id");
+    return is_undefined(_id) ? "" : string(_id);
+}
+
+function JEI_SetExternalSearch(_query) {
+    if (!is_string(_query)) return false;
+    var _s = JEI_State();
+    if (_s.searchFocused) return false;
+    if (_query != _s.search) JEI_SearchEdit(_s, _query);
+    return true;
+}
+
+function JEI_GetExternalSearch() { return JEI_State().search; }
+
+function JEI_ExternalSearchEditing() { return JEI_State().searchFocused; }
+
+function JEI_ExternalSearchMatches(_query) {
+    var _s = JEI_State();
+    if (_query != _s.filterQuery || !_s.catalogReady) return undefined;
+    var _view = _s.externalSearchView;
+    if (is_undefined(_view) || _view.revision != _s.externalSearchRevision) {
+        var _ids = {};
+        var _items = _s.externalFiltered;
+        for (var _i = 0; _i < array_length(_items); _i++) variable_struct_set(_ids, string(_items[_i]), true);
+        _view = {revision:_s.externalSearchRevision, ids:_ids};
+        _s.externalSearchView = _view;
+    }
+    return _view;
+}
+
+function JEI_ExternalSidebarWidth() {
+    var _s = JEI_State();
+    if (!_s.open) return 0;
+    return JEI_SidebarWidth(min(display_get_gui_width() / 1920, display_get_gui_height() / 1080), _s.settings.columns);
+}
+
+function JEI_ExternalGuiExclusionAreas() {
+    if (!variable_global_exists("__TinkerlandsStorageAPI")) return [];
+    var _api = variable_global_get("__TinkerlandsStorageAPI");
+    if (!variable_struct_exists(_api, "getGuiExclusionAreas")) return [];
+    var _getAreas = _api.getGuiExclusionAreas;
+    return _getAreas();
+}
+
+function JEI_IsNativeStorageRecipe(_recipe) {
+    return _recipe.provider == "craft" && variable_struct_exists(_recipe, "nativeRecipeIndex");
+}
+
+function JEI_CanSelectStorageRecipe(_recipe) {
+    if (!JEI_IsNativeStorageRecipe(_recipe) ||
+        !variable_global_exists("__TinkerlandsStorageAPI")) return false;
+    var _storage = variable_global_get("__TinkerlandsStorageAPI");
+    if (!variable_struct_exists(_storage, "canSelectRecipe") ||
+        !variable_struct_exists(_storage, "selectNativeRecipe")) return false;
+    var _canSelect = variable_struct_get(_storage, "canSelectRecipe");
+    var _row = real(_recipe.nativeRecipeIndex);
+    var _output = real(_recipe.item);
+    return _canSelect(_row, _output);
+}
+
+function JEI_SelectStorageRecipe(_recipe) {
+    var _storage = variable_global_get("__TinkerlandsStorageAPI");
+    var _select = variable_struct_get(_storage, "selectNativeRecipe");
+    var _row = real(_recipe.nativeRecipeIndex);
+    var _output = real(_recipe.item);
+    return _select(_row, _output);
+}
+
+function JEI_StorageRecipeReason(_recipe) {
+    if (!JEI_IsNativeStorageRecipe(_recipe)) return "unsupported";
+    if (!variable_global_exists("__TinkerlandsStorageAPI")) return "unavailable";
+    var _api = variable_global_get("__TinkerlandsStorageAPI");
+    if (!variable_struct_exists(_api, "nativeRecipeReason")) return "unavailable";
+    var _reason = variable_struct_get(_api, "nativeRecipeReason");
+    var _row = real(_recipe.nativeRecipeIndex);
+    var _output = real(_recipe.item);
+    return _reason(_row, _output);
+}
+
+function JEI_StorageHoveredItem(_x, _y) {
+    if (!variable_global_exists("__TinkerlandsStorageAPI")) return -1;
+    var _api = variable_global_get("__TinkerlandsStorageAPI");
+    if (!variable_struct_exists(_api, "hoveredStockItem")) return -1;
+    var _hover = variable_struct_get(_api, "hoveredStockItem");
+    return _hover(_x, _y);
+}
+
+function JEI_StorageMaterialInfo(_recipe, _group) {
+    if (!JEI_IsNativeStorageRecipe(_recipe) || !variable_global_exists("__TinkerlandsStorageAPI")) return undefined;
+    var _api = variable_global_get("__TinkerlandsStorageAPI");
+    if (!variable_struct_exists(_api, "nativeRecipeMaterial")) return undefined;
+    var _query = variable_struct_get(_api, "nativeRecipeMaterial");
+    var _row = real(_recipe.nativeRecipeIndex);
+    var _output = real(_recipe.item);
+    return _query(_row, _output, _group);
+}
+
+function JEI_StorageMaterialPreview(_s, _l) {
+    if (!_l.storageSelect) {
+        _s.storageMaterialPreview = undefined;
+        return;
+    }
+    var _slots = _l.materialSlots;
+    var _now = get_timer();
+    var _preview = _s.storageMaterialPreview;
+    // The Storage query runs its crafting planner. Share a short-lived result
+    // between the visible slots and their tooltip rather than planning every draw.
+    if (is_undefined(_preview) || _preview.recipe != _l.recipe ||
+        _preview.page != _s.detailPage || _now >= _preview.expiresAt) {
+        var _details = [];
+        for (var _i = 0; _i < array_length(_slots); _i++)
+            array_push(_details, JEI_StorageMaterialInfo(_l.recipe, _slots[_i].group));
+        _preview = {recipe:_l.recipe, page:_s.detailPage, expiresAt:_now + 500000, details:_details};
+        _s.storageMaterialPreview = _preview;
+    }
+    for (var _i = 0; _i < array_length(_slots); _i++) _slots[_i].stockInfo = _preview.details[_i];
+}
+
+function JEI_StorageOrderRecipes(_recipes) {
+    if (array_length(_recipes) < 2 || !variable_global_exists("__TinkerlandsStorageAPI")) return _recipes;
+    var _api = variable_global_get("__TinkerlandsStorageAPI");
+    if (!variable_struct_exists(_api, "craftableNativeRecipes")) return _recipes;
+    var _pairs = [];
+    for (var _i = 0; _i < array_length(_recipes); _i++) {
+        var _recipe = _recipes[_i];
+        if (JEI_IsNativeStorageRecipe(_recipe)) array_push(_pairs, [real(_recipe.nativeRecipeIndex), real(_recipe.item)]);
+    }
+    if (array_length(_pairs) == 0) return _recipes;
+    var _query = variable_struct_get(_api, "craftableNativeRecipes");
+    var _ready = _query(_pairs);
+    var _first = []; var _rest = [];
+    for (var _i = 0; _i < array_length(_recipes); _i++) {
+        var _recipe = _recipes[_i];
+        if (JEI_IsNativeStorageRecipe(_recipe) && variable_struct_exists(_ready, string(_recipe.nativeRecipeIndex)))
+            array_push(_first, _recipe);
+        else array_push(_rest, _recipe);
+    }
+    return array_concat(_first, _rest);
+}
+
+function JEI_StoragePanelOpen(_s) {
+    // The current Storage API has no open-panel query. Read the candidate's
+    // panel visibility without changing its lifecycle, searches, or quantity.
+    if (!_s.open || !variable_global_exists("__StoragePreview")) return false;
+    var _storage = variable_global_get("__StoragePreview");
+    return _storage.open;
+}
+
+function JEI_StorageDetailModal(_s) { return _s.detailOpen && JEI_StoragePanelOpen(_s); }
+function JEI_StoragePopupOnTop(_s) { return (_s.configOpen || _s.detailOpen) && JEI_StoragePanelOpen(_s); }
+
 function JEI_DefaultToolbarAction(_s, _input) {
     if (!_input.leftPressed) return;
     if (_input.ctrl) _s.cheat = !_s.cheat;
@@ -42,8 +216,7 @@ function JEI_ToolbarAction(_s, _input) {
 function JEI_VirtualBase() { return 1000000000; }
 function JEI_BlueprintBase() { return 2000000000; }
 function JEI_Number(_value) {
-    var _type = typeof(_value);
-    return _type == "number" || _type == "int32" || _type == "int64";
+    return is_numeric(_value) && !is_bool(_value);
 }
 function JEI_IsRitual(_id) { return JEI_Number(_id) && _id >= JEI_VirtualBase() && _id < JEI_BlueprintBase(); }
 function JEI_IsBlueprint(_id) { return JEI_Number(_id) && _id >= JEI_BlueprintBase(); }
@@ -227,15 +400,4 @@ function JEI_LoadCubeRecipeRange(_s, _from, _to) {
         _s.cubeCount += 1;
     }
     if (_s.cubeSkipped > 0) show_debug_message("JustEnoughItems: skipped " + string(_s.cubeSkipped) + " incompatible cube rows");
-}
-
-function JEI_RunRecipeProviders(_s) {
-    var _api = JEI_API();
-    for (var _i = 0; _i < array_length(_api.providers); _i++) {
-        var _provider = _api.providers[_i];
-        var _callback = _provider.load;
-        _callback(_s);
-    }
-    _s.providerRevision = _api.revision;
-    _s.cubeFingerprint = JEI_CubeFingerprint();
 }

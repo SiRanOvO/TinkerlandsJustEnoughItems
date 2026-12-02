@@ -2,6 +2,12 @@
 
 [简体中文](CHANGELOG.md) · [English README](docs/readme/README.en.md)
 
+## 1.8.0
+
+- Updated for the stable release of Tinkerlands with faster first-time search and lower memory use. In a cold-start test, the Copper Helmet was searchable about 0.7 seconds after entering the world, and its full recipe appeared on the first frame after clicking.
+- Hover over items in your backpack, hotbar, or a chest and press R for recipes or U for uses. Details show searchable tags and known drop rates. The item list has an adjustable column count.
+- In single-player, search for a dish with the Cooking Pot open and click + to fill its ingredient slots from your backpack. With a compatible Storage crafting unit open, + selects the displayed recipe there.
+
 ## 1.7.5
 
 - Wrap item-list and recipe pages. Close JEI settings with the native inventory shortcut, or with the native inventory button while the world is running.

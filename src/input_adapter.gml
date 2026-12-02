@@ -83,6 +83,26 @@ function JEI_ResetCapture(_s) {
     _s.frameCapture = false;
 }
 
+function JEI_ConsumeStorageClickTail(_s) {
+    if (!_s.storageClick) return false;
+    // Mouse clear suppresses held state, but the physical release is still reported.
+    if (mouse_check_button_pressed(mb_left)) { _s.storageClick = false; return false; }
+    if (mouse_check_button_released(mb_left)) {
+        io_clear();
+        _s.storageClick = false;
+        JEI_BlockPointerGameplay();
+        return true;
+    }
+    return false;
+}
+
+function JEI_BlockPointerGameplay() {
+    var _keys = JEI_PointerGameplayKeys();
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        if (variable_global_exists(_keys[_i])) variable_global_set(_keys[_i], false);
+    }
+}
+
 function JEI_CaptureGameplay(_s, _input, _l) {
     if (!_input.focused) { JEI_ResetCapture(_s); return false; }
     var _inside = JEI_UICaptureArea(_s, _l, _input.x, _input.y);
@@ -91,12 +111,7 @@ function JEI_CaptureGameplay(_s, _input, _l) {
     if (_inside && _input.rightPressed) _s.captureRight = true;
     if (!_input.leftDown) _s.captureLeft = false;
     if (!_input.rightDown) _s.captureRight = false;
-    if (_captured) {
-        var _keys = JEI_PointerGameplayKeys();
-        for (var _i = 0; _i < array_length(_keys); _i++) {
-            if (variable_global_exists(_keys[_i])) variable_global_set(_keys[_i], false);
-        }
-    }
+    if (_captured) JEI_BlockPointerGameplay();
     _s.frameCapture = _captured;
     return _captured;
 }
@@ -107,6 +122,12 @@ function JEI_BlockEditingKeys() {
 }
 
 function JEI_ConsumeKey(_key) { keyboard_clear(_key); JEI_BlockEditingKeys(); }
+
+function JEI_OpenShortcut(_s, _item, _mode) {
+    if (!_s.catalogReady && is_struct(_s.catalogJob)) _s.pendingCatalogShortcut = {item:_item, mode:_mode};
+    else JEI_Select(_s, _item, _mode);
+    JEI_ConsumeKey(_mode == "uses" ? _s.settings.bindings.uses.key : _s.settings.bindings.recipes.key);
+}
 
 function JEI_SearchCursorInput(_s, _input) {
     var _keys = [vk_left, vk_right, vk_home, vk_end, vk_delete];
@@ -133,6 +154,42 @@ function JEI_InventoryPressed() {
     return variable_global_exists("__K_INVENTORY_PRESSED") && variable_global_get("__K_INVENTORY_PRESSED");
 }
 
+function JEI_SearchSelectionInput(_s, _input) {
+    if (_input.ctrl && !_input.alt && JEI_KeyPressed(_input, ord("A"))) {
+        JEI_SetSearchCaret(_s, string_length(_s.search), true);
+        _s.searchRepeatKey = -1;
+        JEI_ConsumeKey(ord("A"));
+        return true;
+    }
+    if (!_s.searchAllSelected) return false;
+    var _key = -1;
+    if (_input.ctrl && !_input.alt) {
+        if (JEI_KeyPressed(_input, ord("C"))) _key = ord("C");
+        else if (JEI_KeyPressed(_input, ord("X"))) _key = ord("X");
+        if (_key >= 0) {
+            var _copy = JEI_Runtime().copyText;
+            _copy(_s.search);
+            if (_key == ord("X")) JEI_SearchEdit(_s, "");
+        }
+    }
+    if (_key < 0 && (JEI_KeyPressed(_input, vk_backspace) || JEI_KeyPressed(_input, vk_delete))) {
+        _key = JEI_KeyPressed(_input, vk_backspace) ? vk_backspace : vk_delete;
+        JEI_SearchEdit(_s, "");
+    }
+    if (_key < 0 && (JEI_KeyPressed(_input, vk_left) || JEI_KeyPressed(_input, vk_home))) {
+        _key = JEI_KeyPressed(_input, vk_left) ? vk_left : vk_home;
+        JEI_SetSearchCaret(_s, 0);
+    }
+    if (_key < 0 && (JEI_KeyPressed(_input, vk_right) || JEI_KeyPressed(_input, vk_end))) {
+        _key = JEI_KeyPressed(_input, vk_right) ? vk_right : vk_end;
+        JEI_SetSearchCaret(_s, string_length(_s.search));
+    }
+    if (_key < 0) return false;
+    _s.searchRepeatKey = -1;
+    JEI_ConsumeKey(_key);
+    return true;
+}
+
 function JEI_CloseInventory(_s) {
     var _close = JEI_Runtime().closeInventory;
     _close();
@@ -157,12 +214,25 @@ function JEI_Keyboard(_s, _input, _l) {
     }
     if (_s.searchFocused) {
         JEI_BlockEditingKeys();
-        if (JEI_SearchInputExists(_s)) {
+        var _cooking = JEI_CookingEditorActive(_s);
+        if (JEI_SearchInputExists(_s) || _cooking) {
             JEI_SyncSearch(_s);
-        } else { _s.searchFocused = false; _s.textInput = undefined; }
+        } else { JEI_StopSearch(_s); return; }
         // Candidate selection and cancellation belong to the IME while composing.
-        if (JEI_IMEComposing()) { _s.searchRepeatKey = -1; return; }
+        // The inline widget sets the same native flag to request IME while focused.
+        if (!_cooking && JEI_IMEComposing()) { _s.searchRepeatKey = -1; return; }
         if (JEI_KeyPressed(_input, vk_escape)) { JEI_StopSearch(_s); _s.detailOpen = false; JEI_ConsumeKey(vk_escape); return; }
+        if (_cooking && _input.ctrl && !_input.alt && JEI_KeyPressed(_input, ord("V"))) {
+            if (clipboard_has_text()) {
+                var _prefix = _s.searchAllSelected ? "" : string_copy(_s.search, 1, _s.searchCursor);
+                var _newText = string_copy(_prefix + clipboard_get_text(), 1, 256 - string_length(_s.searchTail));
+                JEI_CookingEditorUpdate(_s.cookingEditor.widget, _newText);
+                JEI_SyncSearch(_s);
+            }
+            JEI_ConsumeKey(ord("V"));
+            return;
+        }
+        if (JEI_SearchSelectionInput(_s, _input)) return;
         if (JEI_KeyPressed(_input, vk_up) || JEI_KeyPressed(_input, vk_down)) {
             var _delta = JEI_KeyPressed(_input, vk_up) ? -1 : 1;
             var _count = array_length(_s.searchHistory);
@@ -181,7 +251,17 @@ function JEI_Keyboard(_s, _input, _l) {
         else JEI_BlockEditingKeys();
         return;
     }
-    if (JEI_KeyAction(_s, "overlay", _input)) {
+    if (_l.storageModal || (_l.cookingModal && _s.detailOpen)) {
+        if (JEI_KeyPressed(_input, vk_escape)) {
+            _s.detailOpen = false;
+            JEI_ConsumeKey(vk_escape);
+            return;
+        }
+        JEI_BlockEditingKeys();
+        keyboard_clear(vk_tab);
+        keyboard_clear(vk_enter);
+    }
+    if (!_l.storageModal && JEI_KeyAction(_s, "overlay", _input)) {
         _s.settings.overlayEnabled = !_s.settings.overlayEnabled;
         _s.open = _s.settings.overlayEnabled;
         if (!_s.open) JEI_ClosePanel(_s);
@@ -189,7 +269,7 @@ function JEI_Keyboard(_s, _input, _l) {
         JEI_ConsumeKey(_s.settings.bindings.overlay.key); return;
     }
     if (_s.open && JEI_KeyPressed(_input, vk_escape) && _s.detailOpen) { _s.detailOpen = false; JEI_ConsumeKey(vk_escape); return; }
-    if (_s.pauseOwned && (JEI_KeyPressed(_input, vk_escape) || JEI_InventoryPressed())) {
+    if (!_l.storageModal && !_l.cookingModal && _s.pauseOwned && (JEI_KeyPressed(_input, vk_escape) || JEI_InventoryPressed())) {
         if (JEI_KeyPressed(_input, vk_escape)) keyboard_clear(vk_escape);
         JEI_CloseInventory(_s);
         return;
@@ -198,19 +278,43 @@ function JEI_Keyboard(_s, _input, _l) {
     if (JEI_KeyAction(_s, "search", _input)) {
         JEI_ConsumeKey(_s.settings.bindings.search.key); JEI_StartSearch(_s); return;
     }
-    var _hover = JEI_GridItem(_s, _l, _input.x, _input.y);
-    if (_s.detailOpen && JEI_Hit(_l.popup, _input.x, _input.y)) _hover = JEI_MaterialItem(_s, _l, _input.x, _input.y);
-    if (_hover < 0 && !JEI_UICaptureArea(_s, _l, _input.x, _input.y)) {
-        var _fn = JEI_Runtime().hoveredItem; _hover = _fn();
+    if (variable_global_exists("__TinkerlandsStorageAPI")) {
+        var _storage = variable_global_get("__TinkerlandsStorageAPI");
+        if (!_l.storageModal && variable_struct_exists(_storage, "searchActive") && _storage.searchActive()) return;
     }
-    if (_hover >= 0 && (JEI_KeyAction(_s, "recipes", _input) || JEI_KeyAction(_s, "uses", _input))) {
-        var _uses = JEI_KeyAction(_s, "uses", _input);
-        JEI_Select(_s, _hover, _uses ? "uses" : "recipes");
-        JEI_ConsumeKey(_uses ? _s.settings.bindings.uses.key : _s.settings.bindings.recipes.key);
+    var _recipeKey = JEI_KeyAction(_s, "recipes", _input);
+    var _uses = JEI_KeyAction(_s, "uses", _input);
+    var _hover = JEI_GridItem(_s, _l, _input.x, _input.y);
+    if (_s.detailOpen && JEI_Hit(_l.popup, _input.x, _input.y)) {
+        _hover = -1;
+        if (is_undefined(_l.recipeViewport) || JEI_Hit(_l.recipeViewport, _input.x, _input.y)) {
+            JEI_TrackIngredientHover(_s, _l, _input.x, _input.y);
+            _hover = JEI_MaterialItem(_s, _l, _input.x, _input.y);
+            if ((_recipeKey || _uses) && _l.variants > 0 && JEI_Hit(_l.stationSlot, _input.x, _input.y))
+                _hover = _l.stationItem;
+        }
+    }
+    if ((_recipeKey || _uses) && _hover < 0 && !JEI_UICaptureArea(_s, _l, _input.x, _input.y)) {
+        _hover = JEI_StorageHoveredItem(_input.x, _input.y);
+        if (_hover < 0) {
+            var _fn = JEI_Runtime().hoveredItem; _hover = _fn();
+            if (_hover < 0) _s.nativeSlotShortcut = _uses ? "uses" : "recipes";
+        }
+    }
+    if (_hover >= 0 && (_recipeKey || _uses)) {
+        JEI_OpenShortcut(_s, _hover, _uses ? "uses" : "recipes");
     } else if (JEI_KeyAction(_s, "previous", _input) || JEI_KeyAction(_s, "next", _input)) {
         var _prev = JEI_KeyAction(_s, "previous", _input); var _delta = _prev ? -1 : 1;
         if (_s.detailOpen && JEI_Hit(_l.popup, _input.x, _input.y)) JEI_ChangeDetailPage(_s, _l, _delta);
         else _s.page = JEI_PageIndex(_s.page, _delta, _l.pages);
         JEI_ConsumeKey(_prev ? _s.settings.bindings.previous.key : _s.settings.bindings.next.key);
+    } else if (_s.developer && _s.detailOpen && _l.variants > 0 && JEI_Hit(_l.popup, _input.x, _input.y) &&
+        JEI_KeyAction(_s, "copy_recipe", _input)) {
+        var _text = JEI_RecipeIdText(_l.recipe);
+        if (_text == "") return;
+        var _copy = JEI_Runtime().copyText;
+        _copy(_text);
+        _s.recipeCopyNotice = {id:_text, recipe:_l.recipe, expiresAt:get_timer() + 2000000};
+        JEI_ConsumeKey(_s.settings.bindings.copy_recipe.key);
     }
 }

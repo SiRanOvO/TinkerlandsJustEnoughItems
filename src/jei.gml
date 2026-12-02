@@ -7,76 +7,17 @@ function JEI_Locale() {
     return 0;
 }
 
-function JEI_Text(_key) {
-    var _mode = JEI_Locale();
-    var _text = {
-        title: ["Just Enough Items", "物品与合成"],
-        drag: ["Drag title to move  |  J / Esc: close", "拖动标题栏移动  |  J / Esc 关闭"],
-        search: ["Search items...", "搜索物品…"],
-        browse: ["Wheel / drag scrollbar  |  Click: recipe", "滚轮 / 拖动滚动条  |  点击查看合成"],
-        cheat_hint: ["Left: +1  |  Shift+Left: stack  |  Right: recipe", "左键获取 1 个 | Shift+左键整组 | 右键看配方"],
-        cheat_off: ["Cheat: OFF", "作弊获取：关"],
-        cheat_on: ["Cheat: ON", "作弊获取：开"],
-        toggle: ["Ctrl + Left click: toggle cheat", "Ctrl+左键切换作弊获取"],
-        select: ["Click an item to view its crafting path", "点击物品，查看合成来源"],
-        none: ["No crafting recipe", "暂无合成配方"],
-        material: ["Acquire this material in the world", "此材料需在游戏中获取"],
-        acquisition: ["How to obtain", "取得方式"],
-        acquisition_unknown: ["No known way to obtain", "暂未发现获取方式"],
-        source_eclipse: ["Eclipse boss reward", "首领奖励"],
-        source_recycle: ["Recycling", "回收"],
-        source_open_item: ["Open item", "开启物品"],
-        source_starter: ["Character creation", "创建角色"],
-        source_mob: ["Monster drop", "怪物掉落"],
-        source_hard: ["Monster drop - Hard difficulty", "怪物掉落 · 困难难度"],
-        source_soul: ["Soul loot - special conditions", "灵魂掉落 · 特殊条件"],
-        source_net: ["Catch with a bug net", "使用捕虫网捕获"],
-        source_shop: ["NPC trade", "NPC交易"],
-        source_quest: ["Quest reward", "任务奖励"],
-        source_contract: ["Contract reward", "契约奖励"],
-        source_fish: ["Fishing", "钓鱼"],
-        source_fish_chest: ["Fishing treasure", "钓鱼宝箱"],
-        source_chest: ["Chest loot", "宝箱战利品"],
-        source_harvest: ["Digging", "挖掘"],
-        source_mine: ["Mining", "开采"],
-        source_chop: ["Chopping", "砍伐"],
-        source_crop: ["Harvest crops", "收获作物"],
-        source_break: ["Destruction", "摧毁"],
-        source_container: ["World chest", "环境宝箱"],
-        source_object: ["World resource (pictured)", "环境资源"],
-        source_block: ["World block", "环境方块"],
-        station: ["Station: ", "制作台："],
-        hand: ["By hand", "徒手制作"],
-        cooking: ["Cooking", "烹饪"],
-        cube: ["Transmutation Cube", "转化方块"],
-        reforge_scroll: ["Reforge Scroll", "重铸卷轴"],
-        pattern: ["Cube layout - click ingredients", "魔方排列 · 点击材料查看来源"],
-        totals: ["Total ingredients", "材料总量"],
-        config: ["JEI Settings", "JEI 配置"],
-        developer: ["Developer mode (If you don't know what this does, please leave it off)", "开发者模式（如果你不知道这是做什么的，请不要打开它）"],
-        setting_off: ["OFF", "关"],
-        setting_on: ["ON", "开"],
-        recipe: ["Recipe ", "配方 "],
-        switch_recipe: [" (click to switch)", "（点击切换）"],
-        ingredients: ["Ingredients", "所需材料"],
-        choose: ["Choose any one", "任选一种"],
-        path: ["Path: ", "来源："],
-        loading: ["Loading...", "加载中…"],
-        empty: ["No matching items", "没有匹配物品"],
-        count: [" items", " 个物品"],
-        output: ["Output", "成品"],
-        more: ["Wheel: more ingredients", "滚动查看更多材料"],
-        hint: ["Left / Right click: crafting path", "左键 / 右键：查看合成来源"]
-    };
-    if (variable_struct_exists(_text, _key)) return variable_struct_get(_text, _key)[_mode];
-    return JEI_SettingsText(_key, _mode);
-}
-
 function JEI_Init(_s) {
     _s.ready = true;
     _s.open = false;
     _s.inventoryWasOpen = false;
     _s.detailOpen = false;
+    _s.recipeCopyNotice = undefined;
+    _s.ingredientHold = undefined;
+    _s.ingredientPicker = undefined;
+    _s.ingredientPickerAwaitRelease = false;
+    _s.ingredientPaint = undefined;
+    _s.storageRecipeOrder = undefined;
     _s.viewMode = "recipes";
     _s.category = "";
     _s.page = 0;
@@ -84,10 +25,14 @@ function JEI_Init(_s) {
     _s.pauseOwned = false;
     _s.searchFocused = false;
     _s.textInput = undefined;
+    _s.cookingEditor = undefined;
     _s.searchHistory = [];
     _s.searchHistoryAt = -1;
     _s.searchCursor = 0;
     _s.searchTail = "";
+    _s.searchAllSelected = false;
+    _s.cookingFillNotice = "";
+    _s.cookingFillPreview = undefined;
     _s.searchViewStart = 0;
     _s.searchCaretAt = 0;
     _s.searchRepeatKey = -1;
@@ -100,10 +45,15 @@ function JEI_Init(_s) {
     _s.acquisitionsReady = false;
     JEI_SearchIndexStart(_s);
     _s.tooltipCache = undefined;
+    _s.storageMaterialPreview = undefined;
     _s.settings = JEI_Settings();
     _s.configTab = 0;
+    _s.configScroll = [0, 0];
+    _s.configScrollDrag = undefined;
     _s.sourceExpanded = {};
     _s.sourceOffset = 0;
+    _s.detailTagLayout = undefined;
+    _s.catalogExclusionLayout = undefined;
     _s.sourceEntries = undefined;
     _s.binding = "";
     _s.bindingNotice = "";
@@ -114,6 +64,7 @@ function JEI_Init(_s) {
     _s.cheat = false;
     _s.developer = false;
     _s.development = {};
+    _s.policyColumns = undefined;
     _s.hiddenCount = 0;
     _s.dragTarget = "";
     _s.positioned = false;
@@ -131,9 +82,16 @@ function JEI_Init(_s) {
     _s.cookCount = -1;
     _s.items = [];
     _s.filtered = [];
+    _s.externalSearchView = undefined;
+    _s.externalSearchRevision = 0;
+    _s.externalFiltered = [];
+    _s.editCatalog = false;
     _s.catalogDrawRevision = 0;
     _s.catalogSurface = undefined;
     _s.backdrop = noone;
+    _s.nativeSlotObserver = noone;
+    _s.nativeSlotShortcut = "";
+    _s.pendingCatalogShortcut = undefined;
     _s.byItem = {};
     _s.acquisitions = {};
     _s.scroll = 0;
@@ -148,6 +106,7 @@ function JEI_Init(_s) {
     _s.guardContainer = undefined;
     _s.captureLeft = false;
     _s.captureRight = false;
+    _s.storageClick = false;
     _s.frameCapture = false;
     _s.cubeGrid = [];
     _s.recipeVisible = 9;
@@ -208,24 +167,37 @@ function JEI_AddRecipe(_s, _recipe) {
     if (!variable_struct_exists(_recipe, "provider")) _recipe.provider = _recipe.cooking ? "cooking" : "craft";
     if (!variable_struct_exists(_recipe, "grid")) _recipe.grid = [];
     if (!variable_struct_exists(_recipe, "ritual")) _recipe.ritual = false;
+    array_push(_s.allRecipes, _recipe);
+    return JEI_IndexRecipe(_s, _recipe);
+}
+
+function JEI_IndexRecipe(_s, _recipe) {
     var _key = string(_recipe.item);
     var _list = [];
     if (variable_struct_exists(_s.byItem, _key)) _list = variable_struct_get(_s.byItem, _key);
     array_push(_list, _recipe);
     variable_struct_set(_s.byItem, _key, _list);
-    array_push(_s.allRecipes, _recipe);
     var _seen = {};
+    var _station = JEI_StationItem(_recipe);
+    if (_station >= 0) JEI_AddRecipeUse(_s, _recipe, _station, _seen);
     for (var _g = 0; _g < array_length(_recipe.groups); _g++) {
         var _ids = _recipe.groups[_g].ids;
-        for (var _j = 0; _j < array_length(_ids); _j++) {
-            var _useKey = string(_ids[_j]);
-            if (variable_struct_exists(_seen, _useKey)) continue;
-            variable_struct_set(_seen, _useKey, true);
-            var _uses = variable_struct_exists(_s.byUses, _useKey) ? variable_struct_get(_s.byUses, _useKey) : [];
-            array_push(_uses, _recipe);
-            variable_struct_set(_s.byUses, _useKey, _uses);
-        }
+        for (var _j = 0; _j < array_length(_ids); _j++) JEI_AddRecipeUse(_s, _recipe, _ids[_j], _seen);
     }
+    if (!variable_struct_exists(_recipe, "nativeRecipeIndex")) return -1;
+    var _blueprint = JEI_BlueprintBase() + _recipe.nativeRecipeIndex;
+    if (!is_array(JEI_BlueprintRow(_blueprint)) || JEI_BlueprintIndex(_recipe.id) != _blueprint) return -1;
+    variable_struct_set(_s.byUses, string(_blueprint), [_recipe]);
+    return _blueprint;
+}
+
+function JEI_AddRecipeUse(_s, _recipe, _item, _seen) {
+    var _key = string(_item);
+    if (variable_struct_exists(_seen, _key)) return;
+    variable_struct_set(_seen, _key, true);
+    var _uses = variable_struct_exists(_s.byUses, _key) ? variable_struct_get(_s.byUses, _key) : [];
+    array_push(_uses, _recipe);
+    variable_struct_set(_s.byUses, _key, _uses);
 }
 
 function JEI_EnsureCatalog(_s) {
@@ -241,35 +213,16 @@ function JEI_EnsureCatalog(_s) {
 }
 
 function JEI_Rebuild(_s) {
+    // Explicit refresh keeps the caller's state for provider callbacks and
+    // finishes the same catalog steps before returning, bypassing disk I/O.
     JEI_CancelCatalog(_s);
-    JEI_IndexItemKeys(variable_global_get("__DB_ITEM"));
-    _s.items = [];
-    _s.byItem = {};
-    _s.byUses = {};
-    _s.allRecipes = [];
-    var _items = variable_global_get("__DB_ITEM");
-    _s.itemCount = array_length(_items);
-    var _seen = {};
-    for (var _i = 1; _i < array_length(_items); _i++) {
-        JEI_AddCatalogItem(_s, _i, _items[_i], _seen);
-    }
-    var _recipes = variable_global_get("__DB_RECIPE");
-    _s.recipeCount = array_length(_recipes);
-    for (var _i = 1; _i < array_length(_recipes); _i++) JEI_BuildRecipeRow(_s, _recipes[_i], _i);
-    var _cooks = variable_global_exists("__DB_COOK") ? variable_global_get("__DB_COOK") : undefined;
-    _s.cookCount = is_array(_cooks) ? array_length(_cooks) : 0;
-    if (_s.cookCount > 0) {
-        for (var _i = 1; _i < array_length(_cooks); _i++) JEI_BuildCookRow(_s, _cooks[_i]);
-    }
-    JEI_RunRecipeProviders(_s);
-    JEI_BuildAcquisitions(_s);
-    JEI_ClassifyCatalog(_s);
-    JEI_BuildSearch(_s);
-    _s.language = variable_global_get("__LANG_ENUM");
-    _s.filterQuery = undefined;
+    var _empty = JEI_NewCatalogWork();
+    JEI_CatalogCopy(_empty, _s);
+    _s.keyCache = _empty.keyCache;
+    var _job = JEI_NewCatalogJob(_s, false);
+    while (!_job.coreReady) JEI_CatalogStep(_job);
+    JEI_ActivateCatalog(_s);
     JEI_Filter(_s);
-    JEI_RecipeRows(_s);
-    _s.catalogReady = true; _s.acquisitionsReady = true;
 }
 
 function JEI_Recipes(_s, _id) {
@@ -302,12 +255,19 @@ function JEI_RecipeRows(_s) {
 }
 
 function JEI_Select(_s, _id, _mode = "recipes") {
-    if (_mode == "uses" && array_length(JEI_Uses(_s, _id)) == 0) return;
+    _s.recipeCopyNotice = undefined;
+    _s.cookingFillNotice = "";
+    _s.cookingFillPreview = undefined;
+    _s.ingredientPicker = undefined;
     var _sameItem = _s.detailOpen && _s.selected == _id;
     if (_sameItem && _s.viewMode == _mode && _mode != "category") return;
     _s.selected = _id;
+    _s.ingredientHold = undefined;
+    _s.ingredientPaint = undefined;
+    _s.tooltipCache = undefined;
     _s.detailOpen = true;
     _s.viewMode = _mode;
+    _s.storageRecipeOrder = undefined;
     _s.category = "";
     _s.sourceExpanded = {};
     _s.sourceOffset = 0;
@@ -369,7 +329,10 @@ function JEI_StationName(_recipe) {
         var _item = JEI_StationItem(_recipe);
         return _item >= 0 ? JEI_Name(_item) : JEI_Text("cube");
     }
-    if (_recipe.cooking) return JEI_Text("cooking");
+    if (_recipe.cooking) {
+        var _item = JEI_StationItem(_recipe);
+        return _item >= 0 ? JEI_Name(_item) : JEI_Text("cooking");
+    }
     if (is_undefined(_recipe.station) || _recipe.station <= 0) return JEI_Text("hand");
     var _db = variable_global_get("__DB_INTERACTABLE");
     if (_recipe.station < array_length(_db)) {
@@ -427,22 +390,30 @@ function JEI_BuildRecipeRow(_s, _row, _index) {
         var _ids = JEI_Alternatives(_entry);
         if (array_length(_ids) > 0) array_push(_groups, {ids: _ids, amount: _entry[1]});
     }
-    var _recipe = {id: _row[0], item: _item, station: _row[3], amount: max(1, _row[5]), groups: _groups, cooking: false};
-    JEI_AddRecipe(_s, _recipe);
-    var _blueprint = JEI_BlueprintBase() + _index;
-    if (is_array(JEI_BlueprintRow(_blueprint)) && JEI_BlueprintIndex(_row[0]) == _blueprint) {
-        array_push(_s.items, _blueprint);
-        variable_struct_set(_s.byUses, string(_blueprint), [_recipe]);
-    }
+    var _recipe = {id: _row[0], nativeRecipeIndex: _index, item: _item, station: _row[3],
+        amount: max(1, _row[5]), groups: _groups, cooking: false};
+    var _blueprint = JEI_AddRecipe(_s, _recipe);
+    if (_blueprint >= 0) array_push(_s.items, _blueprint);
 }
 
 function JEI_BuildCookRow(_s, _row) {
-            if (!is_array(_row) || array_length(_row) < 7 || !is_real(_row[6]) || !is_array(_row[3])) return;
-            var _groups = [];
-            var _raw = _row[3];
-            for (var _g = 0; _g < array_length(_raw); _g++) {
-                var _ids = _raw[_g];
-                if (is_array(_ids) && array_length(_ids) > 0) array_push(_groups, {ids: _ids, amount: 1});
-            }
-            JEI_AddRecipe(_s, {id: _row[0], item: _row[6], station: undefined, amount: 1, groups: _groups, cooking: true});
+    if (!is_array(_row) || array_length(_row) < 7 || !is_real(_row[6]) || !is_array(_row[3])) return;
+    if (!variable_struct_exists(_s, "nativeCookingStation")) {
+        var _item = JEI_NativeItemIndex("cooking_pot");
+        var _station = JEI_AcquisitionField(JEI_AcquisitionDB("ITEM"), JEI_ItemRow(_item), "build_block");
+        var _objects = JEI_AcquisitionDB("INTERACTABLE");
+        var _pot = JEI_AcquisitionRecord(_objects, _station);
+        // The item's placement reference is authoritative; the interactable's reverse item field is empty.
+        _s.nativeCookingStation = JEI_AcquisitionField(_objects, _pot, "object") == asset_get_index("objInteractableCookingPot")
+            ? {id:_station, item:_item} : {id:undefined, item:-1};
+    }
+    var _groups = [];
+    var _raw = _row[3];
+    for (var _g = 0; _g < array_length(_raw); _g++) {
+        var _ids = _raw[_g];
+        if (is_array(_ids) && array_length(_ids) > 0) array_push(_groups, {ids: _ids, amount: 1});
+    }
+    var _station = _s.nativeCookingStation;
+    JEI_AddRecipe(_s, {id:_row[0], item:_row[6], station:_station.id, nativeCookingStationItem:_station.item,
+        amount:1, groups:_groups, cooking:true});
 }

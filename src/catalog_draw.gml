@@ -8,10 +8,15 @@ function JEI_DrawCatalogIcons(_s, _l, _first, _count, _x, _y) {
     var _z = _l.z; var _slot = _l.slot;
     for (var _i = 0; _i < _count; _i++) {
         var _id = _s.filtered[_first + _i];
-        var _ix = _x + (_i mod 8) * _slot;
-        var _iy = _y + (_i div 8) * _slot;
+        var _pos = JEI_CatalogSlotPosition(_l, _i);
+        var _ix = _x + _pos[0];
+        var _iy = _y + _pos[1];
         var _blueprint = JEI_IsBlueprint(_id);
         JEI_Icon(_id, _ix + _slot / 2, _iy + _slot / 2, 40 * _z, _blueprint);
+        if (_s.editCatalog && JEI_UserHidden(_s, _id)) {
+            JEI_Fill(JEI_Rect(_ix + 2 * _z, _iy + 2 * _z, _slot - 4 * _z, _slot - 4 * _z), c_black, 0.55);
+            JEI_Fill(JEI_Rect(_ix + 9 * _z, _iy + _slot - 7 * _z, _slot - 18 * _z, 3 * _z), make_color_rgb(244,126,110));
+        }
     }
 }
 
@@ -24,7 +29,8 @@ function JEI_DrawCatalogGrid(_s, _l, _cream) {
         for (var _i = 0; _i < _count; _i++) {
             var _id = _s.filtered[_first + _i];
             if (_s.hover != _id && (!_s.detailOpen || _s.selected != _id)) continue;
-            var _r = JEI_Rect(_x + (_i mod 8) * _slot + _z, _y + (_i div 8) * _slot + _z, _slot - 2 * _z, _slot - 2 * _z);
+            var _pos = JEI_CatalogSlotPosition(_l, _i);
+            var _r = JEI_Rect(_x + _pos[0] + _z, _y + _pos[1] + _z, _slot - 2 * _z, _slot - 2 * _z);
             JEI_Fill(_r, _cream, _s.hover == _id ? 0.24 : 0.12);
         }
     }
@@ -32,10 +38,12 @@ function JEI_DrawCatalogGrid(_s, _l, _cream) {
     var _originX = floor(_x); var _originY = floor(_y);
     var _blend = gpu_get_blendmode_ext_sepalpha();
     if (!is_struct(_cache) || _cache.revision != _s.catalogDrawRevision || _cache.first != _first ||
-        _cache.count != _count || _cache.slot != _slot || _cache.y != _y || !surface_exists(_cache.surface)) {
+        _cache.count != _count || _cache.cols != _l.cols || _cache.slot != _slot || _cache.y != _y ||
+        _cache.slots != _l.catalogSlots || !surface_exists(_cache.surface)) {
         JEI_FreeCatalogSurface(_s);
         var _w = ceil(_l.grid[2]) - _originX;
-        var _h = ceil(_y + ceil(_count / 8) * _slot) - _originY;
+        var _last = JEI_CatalogSlotPosition(_l, _count - 1);
+        var _h = ceil(_y + _last[1] + _slot) - _originY;
         var _surface = surface_create(_w, _h);
         if (!surface_exists(_surface)) {
             JEI_DrawCatalogIcons(_s, _l, _first, _count, _x, _y);
@@ -47,7 +55,8 @@ function JEI_DrawCatalogGrid(_s, _l, _cream) {
         gpu_set_blendmode_ext_sepalpha(bm_src_alpha, bm_inv_src_alpha, bm_one, bm_inv_src_alpha);
         JEI_DrawCatalogIcons(_s, _l, _first, _count, _x - _originX, _y - _originY);
         surface_reset_target();
-        _cache = {surface:_surface, revision:_s.catalogDrawRevision, first:_first, count:_count, slot:_slot, y:_y};
+        _cache = {surface:_surface, revision:_s.catalogDrawRevision, first:_first, count:_count, cols:_l.cols,
+            slot:_slot, y:_y, slots:_l.catalogSlots};
         _s.catalogSurface = _cache;
     }
     gpu_set_blendmode_ext(bm_one, bm_inv_src_alpha);

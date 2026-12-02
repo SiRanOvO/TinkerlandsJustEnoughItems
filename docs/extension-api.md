@@ -25,7 +25,7 @@ register("my_mod:recipes", function(state) {
 
 `item` 与 `groups[].ids[]` 均使用数据库行索引；先用 `JEI_NativeItemIndex` 解析原生 ID 或键。`station` 使用交互物数据库索引。一个材料组可包含多个替代材料 ID，表示任选其一。可选字段 `grid` 为三个列数组，每列三个 `{id, amount}` 格子。原生转化方块提供器使用 `provider: "cube"` 启用此布局，并将游戏的 `recipe[row][column]` 转为 `grid[column][row]`。
 
-`getRecipes(itemIndex)` 查询产出该物品的配方，`getUses(itemIndex)` 查询消耗该物品的配方。两者均返回数组。注册提供器后，`refresh()` 重新读取数据库和提供器；新增数据库内容无需重建 ZIP。
+`getRecipes(itemIndex)` 查询产出该物品的配方，`getUses(itemIndex)` 查询使用该物品作为材料或工位的配方。两者均返回数组。注册提供器后，`refresh()` 重新读取数据库和提供器；新增数据库内容无需重建 ZIP。
 
 原版具体配方蓝图有各自的 JEI 目录索引。蓝图的 `getUses()` 返回其解锁的原版配方；获取途径独立按道具蓝图记录。`Item.CreateRecipe` 接收配方的原生 ID，开发者 ID 搜索使用物品模板的原生 ID。
 
@@ -56,7 +56,19 @@ register("my_mod:recipes", function(state) {
 
 `api.searchMetadata(state, itemIndex, row)` 返回 `{modName, tooltip, tags, category}`，字段可为字符串或数组，对应 `@`、`$`、`#`、`%` 搜索。默认从原生字段及物品键命名空间读取；可包装 `JEI_DefaultSearchMetadata` 后补充自定义信息，随后调用 `refresh()`。名称搜索使用当前本地化名称与稳定键，后台分批同步同语言下的名称修改。1.5.1 按实际中文显示名称生成全拼和首字母，覆盖官方中文与其他汉化来源；API 版本保持 1。目录与查询任务实现位于 `catalog_jobs.gml`、`search_jobs.gml`，完成后的目录在世界切换时复用。
 
-默认标签包含原生类型、当前语言类型名、中英文常用类型名、目录字段、材料标记和原生标签。`@` 同时接受搜索别名和 `modDisplayName`。开发者模式下 `id:` 按物品原生 ID 精确查找，ID 取自数据库记录的第一个字段。
+默认标签包含原生类型、当前语言类型名、中英文常用类型名、目录字段、材料标记和原生标签。`@` 匹配模组名称或命名空间。开发者模式下 `id:` 按物品原生 ID 精确查找，ID 取自数据库记录的第一个字段。
+
+### 搜索别名
+
+能力 `search_aliases` 提供 `registerItemAliases(itemKey, aliases)`。传入物品数据库第二字段的稳定字符串键（例如 `"honey"`）以及字符串数组。返回 `true` 表示接受注册；重复注册同一键替换之前的别名，空数组移除；无效输入返回 `false`，不改旧注册。不要求物品已进入 JEI 目录，匹配在下一次目录构建时生效；需要同步生效可显式调用 `refresh()`。
+
+```gml
+var api = JEI_API();
+var register = api.registerItemAliases;
+register("example_mod@item", ["example search name"]);
+```
+
+别名作为普通名称关键词参与搜索，中文也可用拼音；不改显示名、原版 ID、标签或可见性。只在当前游戏进程保留，可在 `OnModLoad` 注册。已注册别名时绕过默认磁盘目录缓存，避免跨次启动遗留别名。JEI 自身不内置别名。
 
 1.5.2 增加磁盘缓存及分阶段就绪：`state.catalogReady` 表示物品、搜索和配方可用，`state.acquisitionsReady` 表示获取途径齐全。自定义配方提供器、`itemPolicy` 或 `searchMetadata` 时自动绕过磁盘缓存；后两种回调继续在完整获取途径准备后执行。直接修改原生表的翻译 Mod 可复用缓存，指纹覆盖实际数据与语言内容。运行中修改同长度的非名称数据，仍须增加 `revision` 或调用 `refresh()`；显式刷新保持同步。接口版本仍为 1。
 
@@ -72,4 +84,12 @@ register("my_mod:recipes", function(state) {
 | `setPaused` | 接收布尔值，返回是否成功；同时维护 `__PAUSE_ENTITIES` 可观察状态 |
 | `hoveredItem` | 无参数，返回原生背包当前悬停物品行索引，无物品返回 `-1` |
 
-可选 `api.transferRecipe(state, recipe, shiftHeld)` 仅在用户点击 `+` 时调用。赋值后详情窗才显示该按钮，默认值为 `undefined`。提供器负责检查所属工作站、玩家库存和转移规则；浏览配方不会触发回调。
+可选 `api.transferRecipe(state, recipe, shiftHeld)` 默认值为 `undefined`。赋值后可在未打开 Storage 面板的普通详情窗中显示 `+`，且仅在用户点击该按钮时调用。提供器负责检查所属工作站、玩家库存和转移规则；浏览配方不会触发回调。
+
+`external_search` 能力为外部存储界面提供 `api.setSearchQuery(text)`、`api.getSearchQuery()` 和 `api.sidebarWidth()`。设置搜索词仅更新过滤，不主动打开侧栏、不抢占 JEI 搜索框；JEI 正在编辑时返回 `false`。侧栏隐藏时宽度为 0，否则返回当前 GUI 坐标中的像素宽度。这个能力不启用配方转移。
+
+`api.supportsGuiExclusions` 表示 JEI 能避开 Storage 的 `getGuiExclusionAreas()` 矩形。为避免两个界面互相挪动，`sidebarWidth()` 始终报告名义宽度，不扣掉避让的格位。
+
+可选 `isSearchEditing()` 表明 JEI 文本框当前正在编辑；`getSearchMatches(query)` 仅当查询结果已发布时返回只读的 `{revision, ids}`，其中 `ids` 是以 JEI 物品行索引字符串为键的集合。只在结果修订号变化后重做外部过滤。JEI 侧栏的显示排列和玩家手动隐藏的目录条目都不影响这个结果；查询集合不额外运行搜索。
+
+Storage 页面已打开时，左键、右键和 R / U 都使用 JEI 普通浮窗，Storage 仍可见，浮窗持有鼠标输入。Esc 关闭详情，不选方。制作单元通过 `canSelectRecipe` 判断配方可用性，通过 `selectNativeRecipe` 接收当前配方。JEI 传送正在展示的配方表行索引与产物行索引；Storage 确认选中后只关闭 JEI 详情，不转移材料或制作。这个联动不注册、不覆盖 `transferRecipe`，也不将原生配方 ID 当作行索引。

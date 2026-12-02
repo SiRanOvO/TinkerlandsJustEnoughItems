@@ -8,7 +8,8 @@ function JEI_Runtime() {
     if (!variable_global_exists("__JEI_Runtime")) {
         variable_global_set("__JEI_Runtime", {
             inventoryOpen: JEI_DefaultInventoryOpen, closeInventory: JEI_DefaultCloseInventory, multiplayer: JEI_DefaultMultiplayer,
-            setPaused: JEI_DefaultSetPaused, hoveredItem: JEI_DefaultHoveredItem,
+            windowFocused: function() { return window_has_focus(); },
+            setPaused: JEI_DefaultSetPaused, hoveredItem: JEI_DefaultHoveredItem, copyText: JEI_DefaultCopyText,
             containerOpen: JEI_NativeFunction("container_get_open"),
             connected: JEI_NativeFunction("net_is_connected"),
             pause: JEI_NativeFunction("instance_pause_all"),
@@ -20,6 +21,8 @@ function JEI_Runtime() {
     }
     return variable_global_get("__JEI_Runtime");
 }
+
+function JEI_DefaultCopyText(_value) { clipboard_set_text(_value); }
 
 function JEI_DefaultTextWidth(_text) {
     // Dynamic native font names are not Scribble registration keys.
@@ -60,7 +63,10 @@ function JEI_DefaultSetPaused(_pause) {
 function JEI_DefaultHoveredItem() {
     var _fn = JEI_Runtime().hover;
     if (is_undefined(_fn)) return -1;
-    var _item = _fn();
+    return JEI_ItemFromNativeMap(_fn());
+}
+
+function JEI_ItemFromNativeMap(_item) {
     if (is_undefined(_item) || !ds_exists(_item, ds_type_map)) return -1;
     var _id = Item.GetProperty(_item, E_ITEM_DATA.id);
     var _base = JEI_BlueprintTemplate();
@@ -71,6 +77,18 @@ function JEI_DefaultHoveredItem() {
         return _blueprint >= 0 && is_array(JEI_BlueprintRow(_blueprint)) ? _blueprint : -1;
     }
     return JEI_NativeItemIndex(_id);
+}
+
+function JEI_ResolveNativeSlotShortcut() {
+    var _s = JEI_State();
+    var _mode = _s.nativeSlotShortcut;
+    if (_mode == "") return;
+    _s.nativeSlotShortcut = "";
+    // The native HUD supplies the bag, equipment and hotbar hover here, not in the container Step API.
+    var _queue = variable_global_get("__CONTAINER_SURFACE_ITEM_QUEUE");
+    if (!is_struct(_queue)) return;
+    var _item = JEI_ItemFromNativeMap(variable_struct_get(_queue, "itemMap"));
+    if (_item >= 0) JEI_OpenShortcut(_s, _item, _mode);
 }
 
 function JEI_UpdatePause(_s, _inventory, _world, _otherModal, _codex = false) {
@@ -107,14 +125,21 @@ function JEI_SearchInputExists(_s) {
     return !is_undefined(_s.textInput) && instance_exists(_s.textInput);
 }
 
+function JEI_CookingEditorActive(_s) {
+    return is_struct(_s.cookingEditor) && _s.cookingEditor.owner == JEI_CookingController() && !instance_exists(objGUITextInput);
+}
+
 function JEI_IMEComposing() {
     return variable_global_exists("__IME_TYPING") && variable_global_get("__IME_TYPING");
 }
 
 function JEI_SyncSearch(_s) {
-    if (JEI_SearchInputExists(_s)) {
-        var _editor = _s.textInput;
-        var _prefix = string_copy(string(_editor.text), 1, max(0, 256 - string_length(_s.searchTail)));
+    var _cooking = JEI_CookingEditorActive(_s);
+    if (_cooking || JEI_SearchInputExists(_s)) {
+        var _value = _cooking ? JEI_CookingEditorUpdate(_s.cookingEditor.widget) : _s.textInput.text;
+        var _prefix = string_copy(string(_value), 1, max(0, 256 - string_length(_s.searchTail)));
+        if (_s.searchAllSelected && (_prefix == "" || !_cooking && JEI_IMEComposing())) return;
+        _s.searchAllSelected = false;
         var _text = _prefix + _s.searchTail;
         if (_text != _s.search) _s.searchCaretAt = get_timer();
         _s.search = _text;
@@ -126,28 +151,47 @@ function JEI_SyncSearch(_s) {
 function JEI_StopSearch(_s) {
     JEI_SyncSearch(_s);
     if (JEI_SearchInputExists(_s)) instance_destroy(_s.textInput);
+    _s.cookingEditor = undefined;
     _s.textInput = undefined;
     _s.searchFocused = false;
+    _s.searchAllSelected = false;
     _s.searchTail = "";
     _s.searchRepeatKey = -1;
     JEI_RememberSearch(_s);
 }
 
-function JEI_SetSearchCaret(_s, _position) {
+function JEI_SetSearchCaret(_s, _position, _selectAll = false) {
     if (instance_exists(objGUITextInput) && !JEI_SearchInputExists(_s)) return;
     if (JEI_SearchInputExists(_s)) instance_destroy(_s.textInput);
     _s.searchCursor = clamp(_position, 0, string_length(_s.search));
-    _s.searchTail = string_delete(_s.search, 1, _s.searchCursor);
+    _s.searchAllSelected = _selectAll && _s.search != "";
+    _s.searchTail = _s.searchAllSelected || _s.searchCursor >= string_length(_s.search)
+        ? "" : string_copy(_s.search, _s.searchCursor + 1, string_length(_s.search) - _s.searchCursor);
     _s.searchCaretAt = get_timer();
     // The native editor appends Unicode/IME input and handles Backspace/paste.
     // Give it the prefix before the caret, retaining the untouched suffix in JEI.
     // Recreating only our hidden editor seeds the native keyboard buffer safely.
-    var _prefix = string_copy(_s.search, 1, _s.searchCursor);
+    // Selection keeps the published query visible, while the native editor starts the replacement text empty.
+    var _prefix = _s.searchAllSelected ? "" : string_copy(_s.search, 1, _s.searchCursor);
+    var _owner = JEI_CookingController();
+    if (!is_undefined(_owner)) {
+        if (!JEI_CookingEditorActive(_s)) {
+            var _widget = JEI_CookingEditorCreate();
+            if (is_undefined(_widget)) return;
+            _s.cookingEditor = {owner: _owner, widget: _widget};
+        }
+        JEI_CookingEditorUpdate(_s.cookingEditor.widget, _prefix);
+        _s.searchFocused = true;
+        return;
+    }
     create_text_input(_prefix, function(_data) {
         var _s = JEI_State();
         var _prefix = string_copy(string(_data.text), 1, max(0, 256 - string_length(_s.searchTail)));
-        _s.search = _prefix + _s.searchTail;
-        _s.searchCursor = string_length(_prefix);
+        if (!_s.searchAllSelected || _prefix != "") {
+            _s.search = _prefix + _s.searchTail;
+            _s.searchCursor = string_length(_prefix);
+        }
+        _s.searchAllSelected = false;
         _s.searchTail = "";
         _s.searchFocused = false;
         _s.textInput = undefined;

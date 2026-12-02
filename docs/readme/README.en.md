@@ -6,9 +6,11 @@ Browse items, recipes, uses, and acquisition sources inside the Tinkerlands inve
 
 ## Installation
 
-Download `Just_Enough_Items_1.7.5.zip` from [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest). Put the ZIP directly in the game's `mods` folder and restart. Remove the older JEI ZIP when upgrading.
+Download `Just_Enough_Items_1.8.0.zip` from [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest). Put the ZIP directly in the game's `mods` folder and restart. Remove the older JEI ZIP when upgrading.
 
 The mod interface is available in Simplified Chinese and English. Item and crafting station names follow the game's current language.
+
+This version supports the stable Steam release. Hover over an item in a backpack, hotbar, or chest and press R for recipes or U for uses. In single-player, open the Cooking Pot, find a dish, and click + to fill the ingredient slots before cooking.
 
 ## Default controls
 

@@ -50,19 +50,26 @@ function JEI_DrawBackdrop(_s, _w, _h) {
     // The game already shades the entire world during a single-player pause.
     if (_s.pauseOwned || _w <= 0 || _h <= 0) return;
     var _z = min(_w / 1920, _h / 1080);
-    var _side = round(JEI_SidebarWidth(_z));
+    var _side = round(JEI_SidebarWidth(_z, _s.settings.columns));
     var _rect = [0, 0, _side, _h];
     JEI_Fill(_rect, make_color_rgb(34, 29, 47), _s.settings.opacity);
 }
 
 function JEI_DrawCatalog(_s, _l, _cream, _muted) {
     var _z = _l.z;
-    var _text = string(_s.page + 1) + " / " + string(_l.pages);
-    JEI_Label(_l.w / 2, _l.grid[1] - 21 * _z, _text, 2 * _z * _s.settings.font, 5, _cream);
-    JEI_Arrow(_l.previous, -1, _l.pages > 1, _s, _z);
-    JEI_Arrow(_l.next, 1, _l.pages > 1, _s, _z);
+    if (_l.showCatalogPager) {
+        var _text = string(_s.page + 1) + " / " + string(_l.pages);
+        JEI_Label(_l.catalogPageX, _l.previous[1] + 15 * _z, _text, 2 * _z * _s.settings.font, 5, _cream);
+        JEI_Arrow(_l.previous, -1, _l.pages > 1, _s, _z);
+        JEI_Arrow(_l.next, 1, _l.pages > 1, _s, _z);
+    }
     JEI_DrawCatalogGrid(_s, _l, _cream);
-    if (array_length(_s.filtered) == 0) JEI_UILabel(_l.w / 2, _l.grid[1] + 60 * _z, JEI_Text(_s.catalogReady ? "empty" : "loading"), 1.8 * _z, 5, _muted);
+    if (array_length(_s.filtered) == 0 && _l.capacity > 0) {
+        var _empty = JEI_Rect(12 * _z, _l.grid[1] + 45 * _z, _l.w - 24 * _z, 30 * _z);
+        if (!JEI_CatalogOverlaps(_empty, _l.exclusions))
+            JEI_UILabel(_l.w / 2, _l.grid[1] + 60 * _z, JEI_Text(_s.catalogReady ? "empty" : "loading"), 1.8 * _z, 5, _muted);
+    }
+    if (!_l.showCatalogFooter) return;
     var _footer = [_l.search[0], _l.search[1], _l.toggle[2], _l.toggle[3]];
     JEI_Fill(_footer, JEI_SurfaceColor());
     draw_set_color(_s.searchFocused ? _cream : _muted);
@@ -71,9 +78,11 @@ function JEI_DrawCatalog(_s, _l, _cream, _muted) {
     draw_set_color(c_white);
     var _field = JEI_SearchField(_s, _l);
     var _fieldX = _l.search[0] + 12 * _z; var _fieldY = (_l.search[1] + _l.search[3]) / 2;
+    var _height = 24 * _z * _s.settings.font;
+    var _selected = _s.searchFocused && _s.searchAllSelected;
+    if (_selected) JEI_Fill(JEI_Rect(_fieldX, _fieldY - _height / 2, _field.caretX, _height), make_color_rgb(86, 69, 112));
     JEI_PanelLabel(_fieldX, _fieldY, _field.text, 2 * _z * _s.settings.font, 4, _cream, _field.font);
-    if (_s.searchFocused && (floor((get_timer() - _s.searchCaretAt) / 500000) mod 2) == 0) {
-        var _height = 24 * _z * _s.settings.font;
+    if (_s.searchFocused && !_selected && (floor((get_timer() - _s.searchCaretAt) / 500000) mod 2) == 0) {
         JEI_Fill(JEI_Rect(_fieldX + _field.caretX, _fieldY - _height / 2, max(1, _z), _height), _cream);
     }
     JEI_DrawToolbar(_s, _l);
@@ -243,7 +252,15 @@ function JEI_DrawPopupFrame(_s, _l, _title, _item = -1) {
     if (_item >= 0) {
         var _doc = variable_struct_get(_s.searchDocs, string(_item));
         var _origin = is_struct(_doc) ? _doc.origin : "Tinkerlands";
-        JEI_PanelLabel(_titleX, _top + (_twoLines ? 70 : 61) * _z, _origin, 1.5 * _z, 4, make_color_rgb(211, 199, 226));
+        var _notice = _s.recipeCopyNotice;
+        var _subtitleY = _top + (_twoLines ? 70 : 61) * _z;
+        var _subtitleInk = make_color_rgb(211, 199, 226);
+        if (_l.variants > 0 && !is_undefined(_notice) && _l.recipe == _notice.recipe && get_timer() < _notice.expiresAt) {
+            var _message = JEI_Text("recipe_id_copied") + _notice.id;
+            var _font = JEI_UIFont(_message);
+            var _fit = JEI_FitWidth(_message, 1.5 * _z, _titleWidth, _font);
+            JEI_PanelLabel(_titleX, _subtitleY, _fit, 1.5 * _z, 4, _subtitleInk, _font);
+        } else JEI_PanelLabel(_titleX, _subtitleY, _origin, 1.5 * _z, 4, _subtitleInk);
     }
     JEI_Fill(JEI_Rect(_left + 24 * _z, _top + 79 * _z, _right + 1 - _left - 48 * _z, max(1, _z)), make_color_rgb(121, 105, 143));
 }

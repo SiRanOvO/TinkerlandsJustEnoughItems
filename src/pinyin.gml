@@ -1,22 +1,27 @@
 // Transliteration is based on the currently displayed name, including mod edits.
 function JEI_Pinyin(_text) {
-    if (_text == "") return "";
-    if (!variable_global_exists("__JEI_PinyinCache")) variable_global_set("__JEI_PinyinCache", {});
-    var _cache = variable_global_get("__JEI_PinyinCache");
-    if (variable_struct_exists(_cache, _text)) return variable_struct_get(_cache, _text);
+    var _length = string_length(_text);
+    if (string_byte_length(_text) == _length) return "";
     var _data = JEI_PinyinData();
     if (variable_struct_exists(_data.words, _text)) return variable_struct_get(_data.words, _text);
     var _full = ""; var _initials = ""; var _chinese = false;
-    for (var _i = 1; _i <= string_length(_text); _i++) {
+    for (var _i = 1; _i <= _length; _i++) {
         var _c = string_char_at(_text, _i);
-        var _p = JEI_PinyinCharacter(_c);
+        var _p = JEI_PinyinCharacter(_c, _data);
         if (_p != "") {
             _full += _p; _initials += string_char_at(_p, 1); _chinese = true;
         } else if (_c != " " && _c != "-" && _c != "'" && _c != "’") {
             _full += string_lower(_c);
         }
     }
-    var _result = _chinese ? _full + " " + _initials : "";
-    variable_struct_set(_cache, _text, _result);
-    return _result;
+    return _chinese ? _full + " " + _initials : "";
+}
+
+function JEI_PinyinCharacter(_char, _data = JEI_PinyinData()) {
+    var _offset = ord(_char) - 13312;
+    if (_offset < 0 || _offset >= 27648) return "";
+    var _page = _data.pages[_offset div 256];
+    var _at = (_offset mod 256) * 2 + 1;
+    var _number = (string_ord_at(_page, _at) - 48) * 32 + string_ord_at(_page, _at + 1) - 48;
+    return _number == 0 ? "" : _data.readings[_number - 1];
 }
