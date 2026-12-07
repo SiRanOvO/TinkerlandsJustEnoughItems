@@ -1,11 +1,24 @@
 // Catalog visibility is separate from cheat permission and uses stable item keys.
 // The shipped game strips the optional implementation column from every item.
 // Use explicit WIP/placeholder markers, resource integrity, and runtime sources.
+function JEI_NativeCatalogDisposition(_key) {
+    switch (_key) {
+        case "tricolor_blue_wood": case "tricolor_red_wood": case "tricolor_yellow_wood":
+            return "omit_from_catalog";
+        case "kl_altar": case "npc_stylish": case "npc_skeleton": case "laboratory_forge": case "orku_orku_altar":
+            return "native_station_only";
+        case "prisma_sword": case "prisma_staff": case "prisma_bow": case "summon_christmas_boss":
+            return "native_unreleased";
+    }
+    return "";
+}
+
 function JEI_AddCatalogItem(_state, _index, _row, _seen) {
     if (!is_array(_row) || array_length(_row) <= 7 || _row[0] == 1024 ||
         is_undefined(_row[5]) || !sprite_exists(_row[5])) return;
     var _native = _row[0];
     var _numeric = JEI_Number(_native);
+    if (_numeric && JEI_NativeCatalogDisposition(_row[1]) == "omit_from_catalog") return;
     if (_numeric && _native != _index) {
         var _canonical = JEI_ItemRow(_native);
         if (is_array(_canonical) && _canonical[0] == _native &&
@@ -71,6 +84,10 @@ function JEI_DefaultItemPolicy(_s, _id, _row) {
     }
     var _key = string_lower(string(_row[1]));
     var _name = string_lower(string(_row[2]));
+    var _disposition = JEI_Number(_row[0]) ? JEI_NativeCatalogDisposition(_key) : "";
+    if (_disposition != "") return _disposition;
+    if (_key == "map_mystic" && array_length(JEI_Recipes(_s, _id)) == 0 && array_length(JEI_Acquisitions(_s, _id)) == 0)
+        return "native_retired";
     // Native blueprint items require additional per-instance recipe data.
     if (_key == "recipe_blueprint") return "requires_instance_data";
     if (string_pos("spare", _key) > 0 || string_pos("placeholder", _key) > 0 ||

@@ -42,7 +42,10 @@ function JEI_AcquisitionAdd(_s, _id, _source, _alongsideRecipe = false) {
     if (_id <= 0) return;
     var _key = string(_id);
     var _recipes = variable_struct_get(_s.byItem, _key);
-    if (!_alongsideRecipe && is_array(_recipes) && array_length(_recipes) > 0) return;
+    // A recipe does not replace independent sources. Do not present recycling
+    // already-placed furniture or terrain as an alternative way to obtain it.
+    if (!_alongsideRecipe && is_array(_recipes) && array_length(_recipes) > 0 &&
+        (_source.table == "INTERACTABLE" || _source.table == "BLOCK" || _source.table == "TOP" || _source.table == "TILE")) return;
     // Repeated rolls and visual variants must not flood a single item's list.
     var _visual = variable_struct_exists(_source, "chestType") ? string(_source.chestType) : string(_source.sprite);
     var _visualKey = _source.kind + "|" + _source.name + "|" + _visual;
@@ -191,6 +194,7 @@ function JEI_AcquisitionStart(_s) {
     _s.acquisitionPoolDB = JEI_AcquisitionDB("ITEM_POOL");
     _s.acquisitionFishDB = JEI_AcquisitionDB("FISH");
     _s.acquisitionObjectDB = JEI_AcquisitionDB("INTERACTABLE");
+    _s.acquisitionBiomeDB = JEI_AcquisitionDB("BIOME");
     _s.acquisitionQuestOwners = {};
 }
 
@@ -238,12 +242,39 @@ function JEI_ReadAcquisitionRow(_s, _table, _db, _r) {
             var _id = JEI_IsBlueprint(_reward) ? _reward : JEI_NativeItemIndex(_reward);
             JEI_AcquisitionAdd(_s, _id, JEI_AcquisitionSource("source_contract", _name, undefined, "CONTRACT", _r));
         }
+    } else if (_table == "ISLAND") {
+        var _reward = JEI_AcquisitionField(_db, _r, "item_list_reward");
+        var _checklist = JEI_AcquisitionField(_db, _r, "item_list");
+        var _amount = JEI_AcquisitionField(_db, _r, "item_list_reward_amount", 0);
+        if (!is_array(_checklist) || array_length(_checklist) == 0 || _amount <= 0) return;
+        var _name = JEI_AcquisitionName(JEI_AcquisitionField(_db, _r, "name"));
+        if (_name == "") return;
+        var _source = JEI_AcquisitionSource("source_island_checklist", _name + " ×" + string(_amount),
+            JEI_AcquisitionField(_db, _r, "icon"), _table, _r);
+        JEI_AcquisitionAdd(_s, JEI_NativeItemIndex(_reward), _source);
+    } else if (_table == "TILE") {
+        // Only advertise recoverable dirt from actual terrain, not player-placed flooring.
+        var _id = JEI_NativeItemIndex(JEI_AcquisitionField(_db, _r, "drop"));
+        if (_id <= 0 || JEI_ItemRow(_id)[1] != "floor_dirt" || !JEI_AcquisitionField(_db, _r, "removable", false)) return;
+        var _biomes = _s.acquisitionBiomeDB;
+        var _biome = JEI_AcquisitionRecord(_biomes, JEI_AcquisitionField(_db, _r, "biome"));
+        var _name = JEI_AcquisitionName(JEI_AcquisitionField(_biomes, _biome, "name"));
+        if (_name == "" && _r[1] != "dirt") return;
+        var _source = JEI_AcquisitionSource("source_dig_soil", _name == "" ? JEI_Name(_id) : _name,
+            JEI_AcquisitionField(_db, _r, "sprite"), _table, _r);
+        JEI_AcquisitionAdd(_s, _id, _source);
     } else if (_table == "BIOME") {
         var _fishDB = _s.acquisitionFishDB;
         var _fields = ["fish", "fish_chests"];
         var _kinds = ["source_fish", "source_fish_chest"];
         var _name = JEI_AcquisitionName(JEI_AcquisitionField(_db, _r, "name"));
         if (_name == "") return;
+        // On death the game rolls this table separately from the killed mob's own loot.
+        var _biomeLoot = JEI_AcquisitionField(_db, _r, "loot");
+        if (is_array(_biomeLoot)) {
+            var _regional = JEI_AcquisitionSource("source_biome_mob", _name, JEI_AcquisitionField(_db, _r, "icon"), _table, _r);
+            JEI_AcquisitionLoot(_s, _biomeLoot, _regional);
+        }
         for (var _f = 0; _f < 2; _f++) {
             var _entries = JEI_AcquisitionField(_db, _r, _fields[_f], []);
             if (!is_array(_entries)) continue;
@@ -267,6 +298,8 @@ function JEI_ReadAcquisitionRow(_s, _table, _db, _r) {
         _source.chestType = _object[0];
         JEI_AcquisitionLoot(_s, JEI_AcquisitionField(_db, _r, "loot"), _source);
     } else {
+        if (_table == "INTERACTABLE" && JEI_AcquisitionField(_db, _r, "object") == asset_get_index("objInteractableItemPicker"))
+            JEI_AddItemPickerAcquisition(_s, _db, _r);
         var _loot = JEI_AcquisitionField(_db, _r, "loot");
         if (!is_array(_loot) || array_length(_loot) == 0) return;
         var _kind = _table == "INTERACTABLE" ? "source_harvest" : (_table == "BLOCK" ? "source_mine" : "source_break");

@@ -18,7 +18,7 @@ function JEI_Layout(_s, _gw, _gh) {
         search: JEI_Rect(12 * _z, _gh - 54 * _z, _w - 64 * _z, 46 * _z),
         toggle: JEI_Rect(_w - 52 * _z, _gh - 54 * _z, 40 * _z, 46 * _z),
         materialSlots: [], cubeSlots: [], sourceSlots: [], sourceGroups: [], sourceMaxOffset: 0, sourceRowLimit: 5,
-        recipeViewport: undefined, tabs: [], options: [], bindings: [],
+        recipeViewport: undefined, descriptionRect: undefined, tabs: [], options: [], bindings: [],
         popup: [0, 0, 0, 0], header: [0, 0, 0, 0],
         category: [0, 0, 0, 0], variant: [0, 0, 0, 0],
         recipePrevious: [0, 0, 0, 0], recipeNext: [0, 0, 0, 0],
@@ -46,12 +46,16 @@ function JEI_Layout(_s, _gw, _gh) {
     var _bodyHeight = (_s.configOpen ? 510 :
         (_recipeCount == 0 ? _sourceHeight : (_compact ? 320 : 449))) * _z;
     var _tagHeight = 0;
+    var _descriptionHeight = 0;
     if (!_s.configOpen) {
         _l.tagLayout = JEI_DetailTagLayout(_s, _z);
         var _tagLines = array_length(_l.tagLayout.lines);
         if (_tagLines > 0) _tagHeight = (10 + _tagLines * 24) * _z;
+        _l.descriptionLayout = JEI_DetailDescriptionLayout(_s, _z);
+        var _descriptionLines = array_length(_l.descriptionLayout.lines);
+        if (_descriptionLines > 0) _descriptionHeight = (7 + _descriptionLines * 23) * _z;
     }
-    var _ph = _bodyHeight + _tagHeight;
+    var _ph = _bodyHeight + _tagHeight + _descriptionHeight;
     var _x = _s.positioned ? _s.x : _gw * 0.53 - _pw / 2;
     var _y = _s.positioned ? _s.y : _gh * 0.31 - _ph / 2;
     var _minX = _w + 8 * _z;
@@ -64,7 +68,9 @@ function JEI_Layout(_s, _gw, _gh) {
         return _l;
     }
     _l.variants = _recipeCount;
-    _l.detailBodyY = _py + _tagHeight;
+    if (_descriptionHeight > 0)
+        _l.descriptionRect = JEI_Rect(_px + 26 * _z, _py + 87 * _z + _tagHeight, 596 * _z, _descriptionHeight);
+    _l.detailBodyY = _py + _tagHeight + _descriptionHeight;
     if (_recipeCount == 0) {
         _l.sourceMaxOffset = max(0, _entryCount - _l.sourceRowLimit);
         _s.sourceOffset = clamp(_s.sourceOffset, 0, _l.sourceMaxOffset);

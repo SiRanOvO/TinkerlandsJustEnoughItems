@@ -9,7 +9,7 @@ import zlib
 from tools.build_native_index import MEMBER, read_blocks
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.8.0'
+VERSION = '1.9.0'
 PACKAGE_NAME = f'Just_Enough_Items_{VERSION}.zip'
 LANGUAGES = ('english', 'spanish', 'french', 'german', 'portuguese', 'japanese',
              'korean', 'chinese_traditional', 'chinese_simplified', 'russian')

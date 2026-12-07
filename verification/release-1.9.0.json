@@ -1,0 +1,44 @@
+{
+  "version": "1.9.0",
+  "steam_build_id": "27119567",
+  "package_sha256": "e19500d5f163dd2b69e418764a4208a5686ae7505379c70d58a79ceaf34878df",
+  "passed": 548,
+  "checks": {
+    "engine-tests": 221,
+    "input-tests": 64,
+    "search-tests": 76,
+    "font-state-tests": 3,
+    "ime-tests": 8,
+    "performance-probe": 62,
+    "cache-tests": 46,
+    "ui-preview": 4,
+    "world-ui": 31,
+    "world-ui-saved": 32,
+    "cold/cold-world": 1
+  },
+  "tested_languages": [
+    "english",
+    "spanish",
+    "french",
+    "german",
+    "portuguese",
+    "japanese",
+    "korean",
+    "chinese_traditional",
+    "chinese_simplified",
+    "russian"
+  ],
+  "coexisting_packages": [
+    "Modlist_v1.4.4.zip",
+    "SiRans_QoL_1.4.0.zip"
+  ],
+  "cold_start": {
+    "world_to_clickable_result_ms": 1003.957,
+    "click_to_complete_first_frame_ms": 14.654,
+    "first_frame_complete": true,
+    "empty_user_cache": true
+  },
+  "public_source_rebuild_matches_all_members": true,
+  "local_install_matches_release_package": true,
+  "original_game_mods_saves_unchanged_during_tests": true
+}

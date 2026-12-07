@@ -2,6 +2,13 @@
 
 [简体中文](CHANGELOG.md) · [English README](docs/readme/README.en.md)
 
+## 1.9.0
+
+- **Added verified sources for items that previously had neither a recipe nor an acquisition entry.** For example, the Day and Night Island Librarians sell Dictionary #10 and #20 respectively, and the Royal Jelly Offering can be collected by interacting with its cradle on Hive Island's second underground level.
+- **Added more source types:** max-amity gifts and trades, island checklist rewards, regional monster drops, world interactions, fishing junk, and failed cooking results. Craftable items can also show alternative sources, and Summoner trades list the soul needed to unlock them.
+- Item descriptions now appear directly in the details panel. Equipment without a native description shows the applicable verified base stats.
+- Moved unobtainable world stations and prerelease items to the developer catalog. Removed the three legacy colored woods from catalog search and stopped listing the retired Mystic Map recipe. Native items and ingredient lists are unchanged.
+
 ## 1.8.0
 
 - Updated for the stable release of Tinkerlands with faster first-time search and lower memory use. In a cold-start test, the Copper Helmet was searchable about 0.7 seconds after entering the world, and its full recipe appeared on the first frame after clicking.

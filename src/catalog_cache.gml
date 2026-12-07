@@ -20,13 +20,13 @@ function JEI_CacheSignature(_kind) {
 }
 function JEI_CacheHashStart(_j) {
     var _tables = ["ITEM","RECIPE","COOK","CRAFT_TABLE","ITEM_TYPE","ITEM_POOL","MOB","NPC","QUEST","CONTRACT",
-        "BIOME","LOOT","FISH","INTERACTABLE","BLOCK","TOP","ROOF","UPGRADE","WORLDGEN","CUBE"];
+        "BIOME","LOOT","FISH","INTERACTABLE","BLOCK","TOP","ROOF","UPGRADE","WORLDGEN","CUBE","ISLAND","TILE"];
     var _globals = [];
     for (var _i = 0; _i < array_length(_tables); _i++) {
         array_push(_globals, "__DB_" + _tables[_i]); array_push(_globals, "__STR_E_" + _tables[_i] + "_DATA");
     }
     array_push(_globals, "__LANG", "__DB_SCRIPT", "__CUBE_RECIPES");
-    _j.hashJob = {globals:_globals, table:0, at:0, keys:[], hashes:[], hash:md5_string_utf8("JEI 1.7.5 cache 12:" + string(_j.work.language)), data:undefined};
+    _j.hashJob = {globals:_globals, table:0, at:0, keys:[], hashes:[], hash:md5_string_utf8("JEI catalog detail 15:" + string(_j.work.language)), data:undefined};
 }
 function JEI_CacheHashStep(_j) {
     var _h = _j.hashJob;

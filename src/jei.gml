@@ -53,6 +53,7 @@ function JEI_Init(_s) {
     _s.sourceExpanded = {};
     _s.sourceOffset = 0;
     _s.detailTagLayout = undefined;
+    _s.detailDescriptionLayout = undefined;
     _s.catalogExclusionLayout = undefined;
     _s.sourceEntries = undefined;
     _s.binding = "";
@@ -381,6 +382,8 @@ function JEI_SpriteIcon(_sprite, _x, _y, _size, _blueprint = false) {
 
 function JEI_BuildRecipeRow(_s, _row, _index) {
     if (!is_array(_row) || array_length(_row) < 6 || !is_array(_row[4])) return;
+    // v0.4.1.0 retired the Mystic Map. Its locked legacy recipe remains in the DB.
+    if (_row[1] == "map_mystic" && array_length(_row) > 8 && _row[8]) return;
     var _item = JEI_NativeItemIndex(_row[2]);
     if (_item <= 0) return;
     var _groups = [];

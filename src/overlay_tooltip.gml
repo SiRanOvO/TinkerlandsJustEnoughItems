@@ -1,4 +1,5 @@
-function JEI_TooltipLayout(_s, _l) {
+function JEI_TooltipLayout(_s, _l, _item = -1) {
+    if (_item < 0) _item = _s.hover;
     var _z = _l.z; var _font = _s.settings.font;
     var _slot = JEI_HoverMaterialSlot(_l, _s.pointerX, _s.pointerY);
     var _groupIndex = is_undefined(_slot) ? -1 : _slot.group;
@@ -10,20 +11,20 @@ function JEI_TooltipLayout(_s, _l) {
         (is_undefined(_l.recipeViewport) || JEI_Hit(_l.recipeViewport, _s.pointerX, _s.pointerY))) {
         _recipeId = JEI_RecipeIdText(_l.recipe);
     }
-    var _key = string(_s.hover) + ":" + string(_z) + ":" + string(_font) + ":" + string(_groupIndex) +
+    var _key = string(_item) + ":" + string(_z) + ":" + string(_font) + ":" + string(_groupIndex) +
         ":" + string(variable_global_get("__LANG_ENUM")) + ":" + _recipeId;
     if (!is_undefined(_info))
         _key += ":" + string(_info.assigned) + ":" + string(_info.needed) + ":" + string(_info.recursive) + ":" + _info.status;
     if (!is_undefined(_s.tooltipCache) && _s.tooltipCache.key == _key && _s.tooltipCache.recipe == _recipe)
         return _s.tooltipCache;
-    var _doc = variable_struct_get(_s.searchDocs, string(_s.hover));
+    var _doc = variable_struct_get(_s.searchDocs, string(_item));
     var _description = is_struct(_doc) ? _doc.description : "";
     var _origin = is_struct(_doc) ? _doc.origin : "Tinkerlands";
 
     var _lines = []; var _maxWidth = min(400 * _z, _l.gw - 40 * _z); var _w = 92 * _z; var _y = 10 * _z;
     var _groups = [
-        {text:JEI_Name(_s.hover), scale:1.8 * _z * _font, color:make_color_rgb(255,235,205), limit:3},
-        {text:_description, scale:1.6 * _z * _font, color:make_color_rgb(198,190,191), limit:12},
+        {text:JEI_Name(_item), scale:1.8 * _z * _font, color:make_color_rgb(255,235,205), limit:3},
+        {text:_description, scale:1.6 * _z * _font, color:make_color_rgb(198,190,191), limit:12, ui:true},
         {text:_origin, scale:1.5 * _z * _font, color:make_color_rgb(144,143,230), limit:2}];
     if (_recipeId != "")
         array_push(_groups, {text:JEI_Text("tooltip_recipe_id") + _recipeId, scale:1.28 * _z * _font,
@@ -55,6 +56,7 @@ function JEI_TooltipLayout(_s, _l) {
     }
     for (var _g = 0; _g < array_length(_groups); _g++) {
         var _group = _groups[_g];
+        if (_group.text == "") continue;
         var _caption = variable_struct_exists(_group, "caption");
         var _lineFont = variable_struct_exists(_group, "ui") ? JEI_UIFont(_group.text) : "";
         var _wrapped = JEI_WrapText(_group.text, _group.scale, _maxWidth, _lineFont);
@@ -105,8 +107,11 @@ function JEI_DrawTooltip(_s, _l, _cream, _muted) {
         JEI_UILabel(_pos[0] + 12 * _z, _pos[1] + 20 * _z, _text, _scale, 4, _cream);
         return;
     }
-    if (_s.hover < 0) { _s.tooltipCache = undefined; return; }
-    var _z = _l.z; var _tip = JEI_TooltipLayout(_s, _l);
+    var _item = _s.hover;
+    if (_item < 0 && !is_undefined(_l.descriptionRect) && _l.descriptionLayout.overflow &&
+        JEI_Hit(_l.descriptionRect, _s.pointerX, _s.pointerY)) _item = _s.selected;
+    if (_item < 0) { _s.tooltipCache = undefined; return; }
+    var _z = _l.z; var _tip = JEI_TooltipLayout(_s, _l, _item);
     var _pos = JEI_TooltipFrame(_s, _l, _tip.w, _tip.h);
     var _x = _pos[0]; var _y = _pos[1];
     for (var _i = 0; _i < array_length(_tip.lines); _i++) {

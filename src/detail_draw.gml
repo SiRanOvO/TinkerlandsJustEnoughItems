@@ -50,6 +50,11 @@ function JEI_DrawRecipe(_s, _l, _ink, _muted) {
         JEI_UILabel(_l.popup[0] + 26 * _l.z, _l.popup[1] + (99 + 24 * _i) * _l.z,
             _line, _tags.scale, 4, make_color_rgb(211, 199, 226));
     }
+    if (!is_undefined(_l.descriptionRect)) {
+        var _desc = _l.descriptionLayout; var _dr = _l.descriptionRect;
+        for (var _i = 0; _i < array_length(_desc.lines); _i++)
+            JEI_PanelLabel(_dr[0], _dr[1] + (12 + 23 * _i) * _l.z, _desc.lines[_i], _desc.scale, 4, _ink, _desc.font);
+    }
     var _clip = _l.recipeViewport;
     if (is_undefined(_clip)) {
         JEI_DrawRecipeContent(_s, _l, _ink, _muted);

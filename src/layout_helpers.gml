@@ -223,3 +223,21 @@ function JEI_DetailTagLayout(_s, _z) {
     if (_line != "") array_push(_layout.lines, _line);
     return _layout;
 }
+
+function JEI_DetailDescriptionLayout(_s, _z) {
+    var _doc = variable_struct_get(_s.searchDocs, string(_s.selected));
+    if (_s.viewMode != "recipes" || !is_struct(_doc) || _doc.description == "") return {lines:[]};
+    var _scale = 1.67 * _z * _s.settings.font;
+    var _layout = _s.detailDescriptionLayout;
+    if (is_struct(_layout) && _layout.doc == _doc && _layout.scale == _scale) return _layout;
+    var _width = 596 * _z;
+    var _font = JEI_UIFont(_doc.description);
+    var _lines = JEI_WrapText(_doc.description, _scale, _width, _font);
+    var _overflow = array_length(_lines) > 2;
+    if (_overflow) {
+        _lines = [_lines[0], JEI_FitWidth(_lines[1] + "…", _scale, _width, _font)];
+    }
+    _layout = {doc:_doc, scale:_scale, font:_font, lines:_lines, overflow:_overflow};
+    _s.detailDescriptionLayout = _layout;
+    return _layout;
+}

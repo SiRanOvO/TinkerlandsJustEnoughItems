@@ -95,6 +95,45 @@ function JEI_SearchTypeMetadata(_context, _typeId) {
     return _memo;
 }
 
+function JEI_ItemDescription(_s, _id, _db, _row, _tooltip) {
+    switch (_row[1]) {
+        case "royal_jelly_offering": return JEI_Text("item_royal_jelly_offering");
+        case "floor_dirt": return JEI_Text("item_floor_dirt");
+        case "kl_altar": return JEI_Text("item_kl_altar");
+        case "map_mystic":
+            if (array_length(JEI_Recipes(_s, _id)) == 0) return JEI_Text("item_map_mystic");
+            break;
+        case "npc_stylish": return JEI_Text("item_npc_stylish");
+        case "npc_skeleton": return JEI_Text("item_npc_skeleton");
+        case "laboratory_forge": return JEI_Text("item_laboratory_forge");
+        case "orku_orku_altar": return JEI_Text("item_orku_orku_altar");
+    }
+    if (_tooltip != "") return _tooltip;
+
+    // Only read stats that apply to this item type. For example, many non-weapons
+    // carry a default damage value, which is not a usable attack.
+    var _type = JEI_AcquisitionField(_db, _row, "type");
+    var _fields = [];
+    if (_type == "Weapon" || _type == "Tool" || _type == "Throwable" || _type == "Ammo") {
+        if (JEI_Number(JEI_AcquisitionField(_db, _row, "damage_type")))
+            array_push(_fields, ["damage", "item_base_damage"]);
+        if (_type == "Tool") _fields = array_concat(_fields, [["pickaxe_damage", "item_pickaxe_damage"],
+            ["axe_damage", "item_axe_damage"], ["hoe_damage", "item_hoe_damage"]]);
+    } else if (_type == "Head" || _type == "Body" || _type == "Legs") {
+        _fields = [["damage_reduction", "item_armor"]];
+    } else if (_type == "Fishing Rod") {
+        _fields = [["fishing_mastery", "item_fishing_mastery"]];
+    }
+    var _text = "";
+    for (var _i = 0; _i < array_length(_fields); _i++) {
+        var _field = _fields[_i];
+        var _value = JEI_AcquisitionField(_db, _row, _field[0], 0);
+        if (JEI_Number(_value) && _value > 0)
+            _text += (_text == "" ? "" : " · ") + JEI_Text(_field[1]) + string(_value);
+    }
+    return _text;
+}
+
 function JEI_DefaultSearchMetadata(_s, _id, _row) {
     var _context = _s.searchMetadataContext;
     if (is_undefined(_context)) _context = JEI_NewSearchMetadataContext();
@@ -114,6 +153,7 @@ function JEI_DefaultSearchMetadata(_s, _id, _row) {
         var _affix = JEI_ReforgeAffixName(_row);
         if (_affix != "") _tooltip = JEI_Description(string_replace_all(_tooltip, "{refAffixNam}", _affix));
     }
+    if (!_blueprint && !JEI_IsRitual(_id) && _origin == "Tinkerlands") _tooltip = JEI_ItemDescription(_s, _id, _db, _row, _tooltip);
     var _type = JEI_SearchTypeMetadata(_context, JEI_AcquisitionField(_db, _row, "type"));
     var _folder = JEI_AcquisitionField(_db, _row, "folder", "");
     var _nativeTags = JEI_AcquisitionField(_db, _row, "tags", "");

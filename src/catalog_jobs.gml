@@ -71,7 +71,7 @@ function JEI_NewCatalogJob(_w, _cache) {
         acquired:[],acquiredAt:0,
         sourceReadTried:false,coreHit:false,sourceHit:false,coreFrames:0,coreUs:0,sourceFrames:0,
         started:get_timer(),coreWallMs:0,cpuUs:0,maxSliceUs:0,slices:0,maxStage:0,
-        acquisitionTables:["MOB","NPC","QUEST","CONTRACT","BIOME","LOOT","INTERACTABLE","BLOCK","TOP"],
+        acquisitionTables:["MOB","NPC","QUEST","CONTRACT","ISLAND","BIOME","LOOT","INTERACTABLE","BLOCK","TOP","TILE"],
         sourceTables:["LOOT","ITEM_POOL","NPC","QUEST","FISH","MOB","CONTRACT","BLOCK","INTERACTABLE","TOP","ROOF","UPGRADE","WORLDGEN"]};
 }
 function JEI_CatalogNext(_j) { _j.stage += 1; _j.at = 1; _j.part = 0; }
