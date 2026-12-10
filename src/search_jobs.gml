@@ -8,26 +8,39 @@ function JEI_SearchIndexStart(_s) {
     _s.nextNameScan = 0;
 }
 
-function JEI_SearchIndexAdd(_s, _doc) {
-    array_push(_s.searchRows, _doc);
-    if (!_doc.hidden) array_push(_s.normalItems, _doc.id);
-    var _end = array_length(_s.searchRows);
+function JEI_SearchIndexAdd(_s, _doc, _nativeAt) {
+    var _context = _s.searchMetadataContext;
+    var _end;
+    if (_nativeAt >= 0) {
+        _s.searchRows[@ _nativeAt] = _doc;
+        if (!_doc.hidden) {
+            _s.normalItems[@ _context.visibleAt] = _doc.id;
+            _context.visibleAt += 1;
+        }
+        _end = _nativeAt + 1;
+    } else {
+        array_push(_s.searchRows, _doc);
+        if (!_doc.hidden) array_push(_s.normalItems, _doc.id);
+        _end = array_length(_s.searchRows);
+    }
     if (_end mod 32 != 0 && _end != array_length(_s.items)) return;
-    var _start = ((_end - 1) div 32) * 32;
-    var _parts = array_create(2 * (_end - _start));
+    var _block = (_end - 1) div 32;
+    var _start = _block * 32;
+    var _parts = _context.packParts;
     for (var _r = _start; _r < _end; _r++) {
-        _parts[@ 2 * (_r - _start) + 1] = chr(31) + chr(57344 + _r) + chr(30);
+        _parts[@ 2 * (_r - _start) + 1] = string_concat(chr(31), chr(57344 + _r), chr(30));
     }
     // Join each completed block once instead of copying all its prefixes.
-    var _fields = ["name", "modName", "tooltip", "tags", "category", "nativeId", "resourceKey"];
+    var _fields = _context.packFields;
     for (var _i = 0; _i < array_length(_fields); _i++) {
         var _field = _fields[_i];
         for (var _r = _start; _r < _end; _r++) {
             _parts[@ 2 * (_r - _start)] = variable_struct_get(_s.searchRows[_r], _field);
         }
         var _blocks = variable_struct_get(_s.searchBlobs, _field);
-        array_push(_blocks, string_concat_ext(_parts));
-        variable_struct_set(_s.searchBlobs, _field, _blocks);
+        var _packed = string_concat_ext(_parts, 0, 2 * (_end - _start));
+        if (_nativeAt >= 0) _blocks[@ _block] = _packed;
+        else { array_push(_blocks, _packed); variable_struct_set(_s.searchBlobs, _field, _blocks); }
     }
 }
 
@@ -102,21 +115,41 @@ function JEI_RequestSearch(_s) {
     var _key = string(_s.developer) + ":" + _s.search;
     if (variable_struct_exists(_s.queryCache, _key)) { JEI_PublishSearch(_s, _s.search, variable_struct_get(_s.queryCache, _key)); return; }
     var _branches = JEI_ParseSearch(_s.search, _s.developer);
+    if (array_length(_branches) == 2 && array_length(_branches[0]) == 1 && array_length(_branches[1]) == 1) {
+        var _first = _branches[0][0];
+        var _second = _branches[1][0];
+        if (_first.field == _second.field && _first.value == _second.value) {
+            // A | A is one scan; A | -A is the whole visible catalog.
+            _branches = _first.negative == _second.negative ? [_branches[0]] : [];
+        }
+    }
     if (array_length(_branches) == 0) { JEI_PublishSearch(_s, _s.search, _s.developer ? _s.items : _s.normalItems); return; }
     var _union = array_length(_branches) > 1;
+    for (var _i = 0; _i < array_length(_branches) && !JEI_ExclusionIndexUpdating(_s); _i++) {
+        if (!_branches[_i][0].negative) continue;
+        var _excluded = JEI_PlanExclusions(_s, _branches, _i);
+        if (is_struct(_excluded)) { _s.searchJob = _excluded; return; }
+    }
     _s.searchJob = {query:_s.search, developer:_s.developer, branches:_branches, branch:0, block:0, offset:1, cursor:0,
-        anchor:-2, union:_union, found:[], seen:_union ? array_create(array_length(_s.searchRows), false) : undefined,
+        anchor:-2, union:_union, exclusions:false, found:[], seen:_union ? array_create(array_length(_s.searchRows), false) : undefined,
         items:[], output:0, sorted:false};
 }
 
 function JEI_SearchTick(_s, _budget) {
     var _job = _s.searchJob; if (!is_struct(_job)) return;
     if (_job.query != _s.search || _job.developer != _s.developer) { JEI_RequestSearch(_s); _job = _s.searchJob; if (!is_struct(_job)) return; }
+    if (_job.exclusions && JEI_ExclusionIndexUpdating(_s)) {
+        // A late translation can change a document before its packed block is ready.
+        _s.searchJob = undefined;
+        JEI_RequestSearch(_s); _job = _s.searchJob; if (!is_struct(_job)) return;
+    }
     var _deadline = get_timer() + _budget;
+    if (_job.exclusions) { JEI_ExcludeTick(_s, _job, _deadline); return; }
     var _rows = _s.searchRows; var _rowCount = array_length(_rows);
     var _branch = -1; var _terms = []; var _termCount = 0; var _anchor = -1;
     var _blocks = []; var _blockCount = 0; var _needle = ""; var _needleLength = 0;
     var _skip = -1; var _limit = array_length(_job.branches);
+    var _rowSep = chr(31); var _rowEnd = chr(30);
     while (_job.branch < _limit) {
         if (_branch != _job.branch) {
             _branch = _job.branch;
@@ -145,10 +178,10 @@ function JEI_SearchTick(_s, _budget) {
             var _blob = _job.block < _blockCount ? _blocks[_job.block] : "";
             var _pos = _job.block < _blockCount ? string_pos_ext(_needle, _blob, _job.offset) : 0;
             if (_pos > 0) {
-                var _end = string_pos_ext(chr(30), _blob, _pos);
-                var _sep = string_pos_ext(chr(31), _blob, _pos);
+                var _end = string_pos_ext(_rowEnd, _blob, _pos);
+                var _sep = string_pos_ext(_rowSep, _blob, _pos);
                 _job.offset = _end > 0 ? _end + 1 : string_length(_blob) + 1;
-                if (_sep > 0 && _sep < _end && _pos + _needleLength <= _sep) _at = ord(string_char_at(_blob, _sep + 1)) - 57344;
+                if (_sep > 0 && _sep < _end && _pos + _needleLength <= _sep) _at = string_ord_at(_blob, _sep + 1) - 57344;
             } else { _job.block += 1; _job.offset = _job.block < _blockCount ? 1 : -1; }
         } else if (_job.cursor < _rowCount) { _at = _job.cursor; _job.cursor += 1; }
         else _job.offset = -1;

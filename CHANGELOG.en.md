@@ -2,6 +2,31 @@
 
 [简体中文](CHANGELOG.md) · [English README](docs/readme/README.en.md)
 
+## 1.9.5
+
+- Index ordinary item names directly while preserving reforge and monster-name expansion. Skip redundant classification and description allocations without changing search results, first-frame content, or cache formats.
+
+## 1.9.4 (local candidate)
+
+- Validate bundled relationship ordinals when building the ZIP, then bind them in place after block verification. Bound each batch by link count; first-frame content, user cache formats, and cache validation are unchanged.
+
+## 1.9.3 (local candidate)
+
+- Put the requested recipe, use, or acquisition method first. Align the station with the recipe flow and keep tags and descriptions underneath.
+- Keep the existing source groups and scrolling, with verified drop rates next to the relevant source. Use separate selection and hover cues in the sidebar without changing search, ingredient links, or Escape behavior.
+- Reduce peak private memory during a cold world load while keeping recipes, uses, and acquisitions available on the first detail frame.
+
+## 1.9.2 (local candidate)
+
+- Skip irrelevant rows in exclusion queries, including mixed OR searches. Ordering, exact ID matching, manual hiding, and external search results are unchanged.
+- Reuse the current settings geometry. When the inventory is closed and no pause or gesture needs to be handed back, skip the native modal scan.
+- Reuse parsed catalog links and search-build scratch space, and bound cold-build allocations. Existing caches remain readable, and the first detail frame still shows the complete recipe or sources.
+
+## 1.9.1
+
+- Similar packaged catalog indexes share a full base block and store only byte differences. Existing index combinations and user cache formats are preserved.
+- Added verified ModList, PointShop, and SiRan’s QoL catalog snapshots. Title-screen and first-world signatures are checked separately; unrecognized data still uses the complete live build.
+
 ## 1.9.0
 
 - **Added verified sources for items that previously had neither a recipe nor an acquisition entry.** For example, the Day and Night Island Librarians sell Dictionary #10 and #20 respectively, and the Royal Jelly Offering can be collected by interacting with its cradle on Hive Island's second underground level.

@@ -301,8 +301,14 @@ function JEI_ReforgeAffixName(_row) {
     return is_string(_name) && _name != "undefined" ? _name : "";
 }
 
-function JEI_LocalizedItemName(_row) {
+function JEI_ItemNameTemplate(_name, _key) {
+    return string_pos("{$refMob}", _name) > 0 || string_pos("affix_scroll_", _key) == 1 || _key == "reforge_useless";
+}
+
+function JEI_LocalizedItemName(_row, _template = undefined) {
     var _name = string(_row[2]);
+    if (is_undefined(_template)) _template = JEI_ItemNameTemplate(_name, string(_row[1]));
+    if (!_template) return _name;
     var _affix = JEI_ReforgeAffixName(_row);
     if (_affix != "") {
         var _locale = JEI_Locale();

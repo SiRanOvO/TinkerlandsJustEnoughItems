@@ -70,7 +70,8 @@ function JEI_CacheHashStep(_j) {
 }
 function JEI_CacheFields(_kind) {
     // [field, type: scalar/array/struct, entries per packet]
-    if (_kind == "sources") return [["acquisitions",2,8]];
+    // The reader accepts any packet length; amortize the checksum and framing.
+    if (_kind == "sources") return [["acquisitions",2,16]];
     return [["meta",0,1],["items",1,256],["normalItems",1,256],["itemKeys",2,128],["allRecipes",1,32],["byItem",2,96],["byUses",2,96],
         ["sources",2,128],["development",2,128],["scriptKeys",2,128],
         ["searchRows",1,32],["blob_name",1,4],["blob_modName",1,4],
@@ -101,14 +102,15 @@ function JEI_RestoreCubeIds(_w) {
 
 function JEI_CacheLinks(_rows, _indices) {
     if (!is_array(_indices)) throw "Invalid cached row list";
-    var _out = array_create(array_length(_indices));
-    for (var _i = 0; _i < array_length(_indices); _i++) {
+    // Each list was just parsed from its packet. Replace its ordinals before publication.
+    var _count = array_length(_indices); var _length = array_length(_rows);
+    for (var _i = 0; _i < _count; _i++) {
         var _at = _indices[_i];
-        if (!JEI_Number(_at) || _at < 0 || _at >= array_length(_rows) || floor(_at) != _at)
+        if (!JEI_Number(_at) || _at < 0 || _at >= _length || floor(_at) != _at)
             throw "Invalid cached row ordinal";
-        _out[@ _i] = _rows[_at];
+        _indices[@ _i] = _rows[_at];
     }
-    return _out;
+    return _indices;
 }
 function JEI_CacheValue(_w, _key) {
     if (_key == "meta") return {hiddenCount:_w.hiddenCount,cubeCount:_w.cubeCount,cubeSkipped:_w.cubeSkipped};

@@ -134,6 +134,7 @@ function JEI_ClosePanel(_s) {
     _s.detailOpen = false;
     _s.ingredientPicker = undefined;
     _s.configOpen = false;
+    _s.configGeometry = undefined;
     _s.binding = "";
     _s.dragTarget = "";
     _s.hover = -1;

@@ -2,9 +2,11 @@
 import gzip
 import hashlib
 import json
-from pathlib import Path
-from itertools import chain
+import struct
 import zlib
+from collections import Counter
+from itertools import chain
+from pathlib import Path
 
 MEMBER = 'jei-native-index.bin'
 FIELDS = ('meta', 'items', 'normalItems', 'itemKeys', 'allRecipes', 'byItem', 'byUses',
@@ -21,6 +23,26 @@ def read_blocks(directory):
 
 def encode(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()
+
+
+def common_prefix(left, right):
+    return next((i for i, (a, b) in enumerate(zip(left, right)) if a != b), min(len(left), len(right)))
+
+
+def delta_bytes(base, target):
+    # The zlib payload starts with four little-endian uint32 values:
+    # full base size, unchanged prefix and suffix sizes, and new middle size.
+    prefix = common_prefix(base, target)
+    suffix = common_prefix(base[prefix:][::-1], target[prefix:][::-1])
+    middle = target[prefix:len(target) - suffix]
+    return struct.pack('<IIII', len(base), prefix, suffix, len(middle)) + middle
+
+
+def unpack_delta(base, delta):
+    length, prefix, suffix, middle = struct.unpack_from('<IIII', delta)
+    if len(base) != length or prefix + suffix > length or len(delta) != 16 + middle:
+        raise ValueError('Invalid reference-index delta')
+    return base[:prefix] + delta[16:] + base[length - suffix:]
 
 
 def packets(path):
@@ -61,18 +83,56 @@ def native_fields(directory, lang):
     return header['signature'], fields
 
 
+def decode_blocks(manifest, blob):
+    decoded = []
+    for number, part in enumerate(manifest['blocks']):
+        start, size, digest = part[:3]
+        packed = blob[start:start + size]
+        if hashlib.sha1(packed).hexdigest() != digest:
+            raise ValueError('Invalid reference-index block')
+        raw = zlib.decompress(packed)
+        if len(part) == 4:
+            parent = part[3]
+            if not 0 <= parent < number or len(manifest['blocks'][parent]) != 3:
+                raise ValueError('Reference-index deltas require a full base block')
+            raw = unpack_delta(decoded[parent], raw)
+        decoded.append(raw)
+    return decoded
+
+
+def validate_link_targets(manifest, decoded):
+    """Check the ordinal lists before build.py seals these blocks into the ZIP."""
+    targets = {'byItem': 'allRecipes', 'byUses': 'allRecipes', 'acquisitions': 'sourceRows'}
+    counts, checked = {}, set()
+    for signature, selection in manifest['sets'].items():
+        fields = dict(zip(manifest['fields'], selection, strict=True))
+        for name, target in targets.items():
+            source, destination = fields[name], fields[target]
+            if destination not in counts:
+                rows = json.loads(decoded[destination].removesuffix(b'\0'))
+                if not isinstance(rows, list):
+                    raise ValueError(f'{signature}: {target} is not an array')
+                counts[destination] = len(rows)
+            count = counts[destination]
+            if (source, count) in checked:
+                continue
+            links = json.loads(decoded[source].removesuffix(b'\0'))
+            if not isinstance(links, dict):
+                raise ValueError(f'{signature}: {name} is not a link map')
+            for item, ordinals in links.items():
+                if not isinstance(ordinals, list) or any(
+                    type(i) not in (int, float) or not 0 <= i < count or i != int(i) for i in ordinals
+                ):
+                    raise ValueError(f'{signature}: invalid {name} link list for item {item}')
+            checked.add((source, count))
+
+
 def stored_fields(base):
     manifest = json.loads((base / 'native-index.json').read_text())
-    blob = read_blocks(base)
+    decoded = decode_blocks(manifest, read_blocks(base))
     for signature, selection in manifest['sets'].items():
-        fields = {}
-        for name, index in zip(manifest['fields'], selection, strict=True):
-            start, size, digest = manifest['blocks'][index]
-            part = blob[start:start + size]
-            if hashlib.sha1(part).hexdigest() != digest:
-                raise ValueError('Invalid reference-index block')
-            fields[name] = json.loads(zlib.decompress(part)[:-1])
-        yield signature, fields
+        yield signature, {name: json.loads(decoded[index][:-1])
+                          for name, index in zip(manifest['fields'], selection, strict=True)}
 
 
 def order_sources(fields):
@@ -99,30 +159,55 @@ def order_sources(fields):
     fields['sourceRows'], fields['sourceLabels'] = ordered, names
 
 
+def pack_fields(catalogs):
+    # Keep one full block per family of similar fields. A delta directly
+    # references that block, so loading never needs to replay a patch chain.
+    field_names = sorted(next(iter(catalogs.values())))
+    manifest = {'fields': field_names, 'sets': {}, 'blocks': []}
+    blob, indices, full_blocks = bytearray(), {}, set()
+    for field in field_names:
+        variants = Counter(fields[field] for fields in catalogs.values())
+        bases = []
+        for raw, _ in sorted(variants.items(), key=lambda pair: (-pair[1], pair[0])):
+            if raw in indices:
+                if indices[raw] in full_blocks:
+                    bases.append(raw)
+                continue
+            packed = zlib.compress(raw, level=9)
+            max_delta_size = len(packed) - 1024
+            parent = None
+            if max_delta_size > 0:
+                for base in bases:
+                    delta = delta_bytes(base, raw)
+                    candidate = zlib.compress(delta, level=9)
+                    if len(candidate) <= max_delta_size and len(candidate) < len(packed):
+                        assert unpack_delta(base, delta) == raw
+                        packed, parent = candidate, indices[base]
+            number = len(manifest['blocks'])
+            part = [len(blob), len(packed), hashlib.sha1(packed).hexdigest()]
+            if parent is None:
+                bases.append(raw)
+                full_blocks.add(number)
+            else:
+                part.append(parent)
+            indices[raw] = number
+            manifest['blocks'].append(part)
+            blob.extend(packed)
+    for signature, fields in catalogs.items():
+        manifest['sets'][signature] = [indices[fields[name]] for name in field_names]
+    return manifest, blob
+
+
 def pack_index(directory, destination, languages, base=None):
-    # Content-address whole fields so languages and mod sets share identical recipe data.
-    blocks, indices, sets = [], {}, {}
-    field_names = None
+    catalogs = {}
     exported = (native_fields(directory, lang) for lang in languages)
     for signature, fields in chain(stored_fields(base) if base else (), exported):
         order_sources(fields)
-        field_names = sorted(fields)
-        selected = []
-        for name in field_names:
-            block = zlib.compress(encode(fields[name]) + b'\0', level=9)
-            digest = hashlib.sha1(block).hexdigest()
-            if digest not in indices:
-                indices[digest] = len(blocks)
-                blocks.append(block)
-            selected.append(indices[digest])
-        if signature in sets and sets[signature] != selected:
+        encoded = {name: encode(value) + b'\0' for name, value in fields.items()}
+        if signature in catalogs and catalogs[signature] != encoded:
             raise ValueError(f'Different catalogs for the same game data {signature}')
-        sets[signature] = selected
+        catalogs[signature] = encoded
     destination.mkdir(parents=True, exist_ok=True)
-    manifest = {'fields': field_names, 'sets': sets, 'blocks': []}
-    blob = bytearray()
-    for block in blocks:
-        manifest['blocks'].append([len(blob), len(block), hashlib.sha1(block).hexdigest()])
-        blob.extend(block)
+    manifest, blob = pack_fields(catalogs)
     (destination / (MEMBER + '.gz')).write_bytes(gzip.compress(blob, mtime=0))
     (destination / 'native-index.json').write_bytes(encode(manifest) + b'\n')

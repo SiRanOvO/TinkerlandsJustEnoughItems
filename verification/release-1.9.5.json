@@ -1,0 +1,103 @@
+{
+  "version": "1.9.5",
+  "steam_build_id": "27119567",
+  "package_sha256": "4c8d26ac19701134b9a6043ee63b225375ef1a02eeea8f82c29414b9498b6510",
+  "passed": 610,
+  "checks": {
+    "engine-tests": 222,
+    "search-tests": 76,
+    "performance-probe": 77,
+    "cache-tests": 47,
+    "world-ui-saved": 33,
+    "native-index-tests": 39,
+    "cold-world-frog": 1,
+    "input-tests": 64,
+    "ime-tests": 8,
+    "font-state-tests": 3,
+    "world-ui": 32,
+    "ui-preview": 4,
+    "pinyin-coverage": 2,
+    "cold-world-ab": 1,
+    "cold-world-ba": 1
+  },
+  "build_contract_checks": 3,
+  "tested_languages": [
+    "english",
+    "spanish",
+    "french",
+    "german",
+    "portuguese",
+    "japanese",
+    "korean",
+    "chinese_traditional",
+    "chinese_simplified",
+    "russian"
+  ],
+  "coexisting_packages": [
+    "Modlist_v1.4.4.zip",
+    "Point_Shop_1.0.0.zip",
+    "SiRans_QoL_1.6.0.zip"
+  ],
+  "cold_start": {
+    "fixture": "Copper Helmet on the same copied save",
+    "runs": [
+      {
+        "world_to_first_result_ms": 724.218,
+        "request_to_first_result_ms": 3717.795,
+        "click_to_first_draw_ms": 13.568
+      },
+      {
+        "world_to_first_result_ms": 815.15,
+        "request_to_first_result_ms": 3751.67,
+        "click_to_first_draw_ms": 14.79
+      }
+    ],
+    "empty_user_cache": true,
+    "first_frame_complete": true,
+    "frog_sources_complete": true
+  },
+  "private_commit_pairs": {
+    "baseline": "1.9.4",
+    "passed": 6,
+    "runs": {
+      "cold": [
+        {
+          "order": "ab",
+          "baseline_peak_bytes": 2654035968,
+          "release_peak_bytes": 2564567040
+        },
+        {
+          "order": "ba",
+          "baseline_peak_bytes": 2652528640,
+          "release_peak_bytes": 2562510848
+        }
+      ],
+      "pre-capture": [
+        {
+          "order": "ab",
+          "baseline_peak_bytes": 2644836352,
+          "release_peak_bytes": 2553446400
+        },
+        {
+          "order": "ba",
+          "baseline_peak_bytes": 2639831040,
+          "release_peak_bytes": 2558865408
+        }
+      ],
+      "title": [
+        {
+          "order": "ab",
+          "baseline_peak_bytes": 2061598720,
+          "release_peak_bytes": 2020483072
+        },
+        {
+          "order": "ba",
+          "baseline_peak_bytes": 2053345280,
+          "release_peak_bytes": 2022158336
+        }
+      ]
+    }
+  },
+  "public_source_rebuild_matches_all_members": true,
+  "original_game_mods_saves_unchanged_during_tests": true
+}

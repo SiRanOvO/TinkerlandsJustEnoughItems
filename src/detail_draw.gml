@@ -6,21 +6,27 @@ function JEI_StationItem(_recipe) {
     return JEI_NativeItemIndex(JEI_AcquisitionField(_db, _row, "item"));
 }
 
-function JEI_DrawSourceRows(_s, _l, _ink) {
+function JEI_DrawSourceRows(_s, _l, _ink, _muted) {
     var _z = _l.z;
+    var _primary = _l.variants == 0;
+    var _groupScale = (_primary ? 2.05 : 1.85) * _z * _s.settings.font;
     for (var _i = 0; _i < array_length(_l.sourceGroups); _i++) {
         var _group = _l.sourceGroups[_i]; var _gr = _group.rect;
         var _arrow = asset_get_index(_group.expanded ? "sprGUIIngameArrowDown" : "sprGUIIngameArrowRight");
-        JEI_Fill(_gr, make_color_rgb(117, 99, 139), JEI_Hit(_gr, _s.pointerX, _s.pointerY) ? 0.64 : 0.28);
+        var _hover = JEI_Hit(_gr, _s.pointerX, _s.pointerY);
+        if (_hover) JEI_Fill(_gr, make_color_rgb(117, 99, 139), 0.36);
         JEI_SpriteIcon(_arrow, _gr[0] + 16 * _z, _gr[1] + 24 * _z, 15 * _z);
-        JEI_UILabel(_gr[0] + 33 * _z, _gr[1] + 24 * _z, JEI_Text(_group.kind), 2.05 * _z * _s.settings.font, 4, _ink);
+        JEI_UILabel(_gr[0] + 33 * _z, _gr[1] + 24 * _z, JEI_Text(_group.kind), _groupScale, 4, _primary || _hover ? _ink : _muted);
     }
+    var _sourceScale = 2.1 * _z * _s.settings.font;
+    var _chanceScale = 1.7 * _z * _s.settings.font;
     for (var _i = 0; _i < array_length(_l.sourceSlots); _i++) {
         var _entry = _l.sourceSlots[_i]; var _source = _entry.source; var _sr = _entry.rect;
-        JEI_Fill(JEI_Rect(_sr[0], _sr[3] - _z, _sr[2] - _sr[0], max(1, _z)), make_color_rgb(121, 105, 143));
-        JEI_SpriteIcon(_source.sprite, _sr[0] + 22 * _z, _sr[1] + 25 * _z, 34 * _z);
-        var _sourceScale = 2.1 * _z * _s.settings.font;
-        var _sourceWidth = _sr[2] - _sr[0] - 64 * _z;
+        JEI_SpriteIcon(_source.sprite, _sr[0] + 43 * _z, _sr[1] + 25 * _z, 34 * _z);
+        var _nameX = _sr[0] + 66 * _z;
+        var _sourceWidth = _sr[2] - _nameX - 12 * _z;
+        var _nameFont = variable_struct_exists(_source, "uiLabel") ? JEI_UIFont(_source.name) : "";
+        var _nameWidth = JEI_TextWidth(_source.name, _sourceScale, _nameFont);
         if (variable_struct_exists(_source, "baseDropChance")) {
             var _percent = string_format(_source.baseDropChance * 100, 0, 4);
             while (string_char_at(_percent, string_length(_percent)) == "0")
@@ -28,15 +34,16 @@ function JEI_DrawSourceRows(_s, _l, _ink) {
             if (string_char_at(_percent, string_length(_percent)) == ".")
                 _percent = string_delete(_percent, string_length(_percent), 1);
             var _chance = JEI_Text("source_base_drop_chance") + _percent + "%";
-            var _chanceScale = 1.45 * _z * _s.settings.font;
-            var _chanceWidth = JEI_TextWidth(_chance, _chanceScale, JEI_UIFont(_chance));
-            _sourceWidth -= _chanceWidth + 14 * _z;
-            JEI_UILabel(_sr[2] - _chanceWidth - 12 * _z, _sr[1] + 25 * _z, _chance,
-                _chanceScale, 4, make_color_rgb(211, 199, 226));
+            var _chanceFont = JEI_UIFont(_chance);
+            var _chanceWidth = JEI_TextWidth(_chance, _chanceScale, _chanceFont);
+            var _gap = 18 * _z;
+            _sourceWidth -= _chanceWidth + _gap;
+            var _chanceX = _nameX + min(_nameWidth, _sourceWidth) + _gap;
+            JEI_PanelLabel(_chanceX, _sr[1] + 25 * _z, _chance, _chanceScale, 4, _primary ? _ink : _muted, _chanceFont);
         }
-        var _nameFont = variable_struct_exists(_source, "uiLabel") ? JEI_UIFont(_source.name) : "";
-        var _sourceY = JEI_TextWidth(_source.name, _sourceScale, _nameFont) > _sourceWidth ? 15 : 25;
-        JEI_PanelText(_sr[0] + 52 * _z, _sr[1] + _sourceY * _z, _source.name, _sourceScale, _sourceWidth, 2, 4, _ink, _nameFont);
+        if (_nameWidth <= _sourceWidth)
+            JEI_PanelLabel(_nameX, _sr[1] + 25 * _z, _source.name, _sourceScale, 4, _ink, _nameFont);
+        else JEI_PanelText(_nameX, _sr[1] + 15 * _z, _source.name, _sourceScale, _sourceWidth, 2, 4, _ink, _nameFont);
         if (JEI_Hit(_sr, _s.pointerX, _s.pointerY) &&
             (is_undefined(_l.recipeViewport) || JEI_Hit(_l.recipeViewport, _s.pointerX, _s.pointerY))) _l.hoverSource = _source;
     }
@@ -44,17 +51,6 @@ function JEI_DrawSourceRows(_s, _l, _ink) {
 
 function JEI_DrawRecipe(_s, _l, _ink, _muted) {
     JEI_DrawPopupFrame(_s, _l, JEI_Name(_s.selected), _s.selected);
-    var _tags = _l.tagLayout;
-    for (var _i = 0; _i < array_length(_tags.lines); _i++) {
-        var _line = _tags.lines[_i];
-        JEI_UILabel(_l.popup[0] + 26 * _l.z, _l.popup[1] + (99 + 24 * _i) * _l.z,
-            _line, _tags.scale, 4, make_color_rgb(211, 199, 226));
-    }
-    if (!is_undefined(_l.descriptionRect)) {
-        var _desc = _l.descriptionLayout; var _dr = _l.descriptionRect;
-        for (var _i = 0; _i < array_length(_desc.lines); _i++)
-            JEI_PanelLabel(_dr[0], _dr[1] + (12 + 23 * _i) * _l.z, _desc.lines[_i], _desc.scale, 4, _ink, _desc.font);
-    }
     var _clip = _l.recipeViewport;
     if (is_undefined(_clip)) {
         JEI_DrawRecipeContent(_s, _l, _ink, _muted);
@@ -64,6 +60,21 @@ function JEI_DrawRecipe(_s, _l, _ink, _muted) {
         _setClip(_clip[0], _clip[1], _clip[2] - _clip[0], _clip[3] - _clip[1]);
         JEI_DrawRecipeContent(_s, _l, _ink, _muted);
         gpu_set_scissor(_previousClip);
+    }
+    if (!is_undefined(_l.notesY)) {
+        var _z = _l.z;
+        var _x = _l.popup[0] + 26 * _z;
+        JEI_Fill(JEI_Rect(_x, _l.notesY, 596 * _z, max(1, _z)), make_color_rgb(99, 83, 122));
+        var _tags = _l.tagLayout;
+        for (var _i = 0; _i < array_length(_tags.lines); _i++) {
+            var _line = _tags.lines[_i];
+            JEI_UILabel(_x, _l.notesY + (16 + 24 * _i) * _z, _line, _tags.scale, 4, _muted);
+        }
+        if (!is_undefined(_l.descriptionRect)) {
+            var _desc = _l.descriptionLayout; var _dr = _l.descriptionRect;
+            for (var _i = 0; _i < array_length(_desc.lines); _i++)
+                JEI_PanelLabel(_dr[0], _dr[1] + (12 + 23 * _i) * _z, _desc.lines[_i], _desc.scale, 4, _muted, _desc.font);
+        }
     }
     if ((_l.storageModal || _l.cookingTransfer) && _l.transfer[2] > 0) JEI_DrawRecipeTransfer(_s, _l, _ink);
 }
@@ -91,20 +102,20 @@ function JEI_DrawRecipeTransfer(_s, _l, _ink) {
 }
 
 function JEI_DrawRecipeContent(_s, _l, _ink, _muted) {
-    var _z = _l.z; var _x = _l.popup[0]; var _y = _l.detailBodyY;
+    var _z = _l.z; var _x = _l.popup[0]; var _y = _l.popup[1];
     var _has = _l.variants > 0;
     var _uses = _s.viewMode == "uses";
     var _ry = _has ? _l.recipeY : _y;
     if (_has) {
-        var _r = _l.recipe;
-        var _station = _l.stationItem;
-        var _label = JEI_StationName(_r);
-        if (_uses) _label = JEI_InlineUI(JEI_Text("uses") + " · ") + _label;
-        if (_station >= 0) JEI_Icon(_station, _x + 44 * _z, _ry + 103 * _z, 34 * _z);
+        var _r = _l.category;
+        if (JEI_Hit(_r, _s.pointerX, _s.pointerY)) JEI_Fill(_r, make_color_rgb(117, 99, 139), 0.36);
+        var _stationX = _l.stationSlot[0];
+        if (_l.stationItem >= 0) {
+            JEI_Icon(_l.stationItem, _stationX + 17 * _z, _ry + 103 * _z, 34 * _z);
+            _stationX += 41 * _z;
+        }
         var _size = 2.12 * _z * _s.settings.font;
-        var _stationX = _station >= 0 ? 68 : 27;
-        var _fit = JEI_FitWidth(_label, _size, (490 - _stationX) * _z);
-        JEI_PanelLabel(_x + _stationX * _z, _ry + 103 * _z, _fit, _size, 4, _ink);
+        JEI_PanelLabel(_stationX, _ry + 103 * _z, _l.stationName, _size, 4, _ink);
     } else {
         if (!_uses && array_length(JEI_Acquisitions(_s, _s.selected)) > 0) {
             JEI_UILabel(_x + 25 * _z, _y + 103 * _z, JEI_Text("acquisition"), 2.25 * _z * _s.settings.font, 4, _ink);
@@ -116,7 +127,7 @@ function JEI_DrawRecipeContent(_s, _l, _ink, _muted) {
         JEI_Arrow(_l.recipePrevious, -1, true, _s, _z);
         JEI_Arrow(_l.recipeNext, 1, true, _s, _z);
     }
-    JEI_DrawSourceRows(_s, _l, _ink);
+    JEI_DrawSourceRows(_s, _l, _ink, _muted);
     if (!_has) {
         if (array_length(_l.sourceSlots) == 0 && array_length(_l.sourceGroups) == 0) {
             var _notice = JEI_Text(_uses ? "no_uses" : (_s.acquisitionsReady ? "acquisition_unknown" : "loading"));

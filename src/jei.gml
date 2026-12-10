@@ -54,6 +54,7 @@ function JEI_Init(_s) {
     _s.sourceOffset = 0;
     _s.detailTagLayout = undefined;
     _s.detailDescriptionLayout = undefined;
+    _s.detailStationLabel = undefined;
     _s.catalogExclusionLayout = undefined;
     _s.sourceEntries = undefined;
     _s.binding = "";
@@ -62,6 +63,7 @@ function JEI_Init(_s) {
     _s.allRecipes = [];
     _s.searchDocs = {};
     _s.configOpen = false;
+    _s.configGeometry = undefined;
     _s.cheat = false;
     _s.developer = false;
     _s.development = {};

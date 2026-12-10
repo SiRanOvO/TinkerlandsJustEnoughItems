@@ -228,16 +228,17 @@ function JEI_WrapText(_text, _scale, _width, _font = "") {
 }
 
 function JEI_Description(_value) {
-    if (is_array(_value)) {
-        var _parts = "";
-        for (var _i = 0; _i < array_length(_value); _i++) _parts += (_i == 0 ? "" : chr(10)) + JEI_Description(_value[_i]);
-        return _parts;
-    }
-    if (JEI_Number(_value)) {
-        if (_value <= 0) return "";
+    if (!is_string(_value)) {
+        if (is_array(_value)) {
+            var _parts = "";
+            for (var _i = 0; _i < array_length(_value); _i++) _parts += (_i == 0 ? "" : chr(10)) + JEI_Description(_value[_i]);
+            return _parts;
+        }
+        if (!JEI_Number(_value) || _value <= 0) return "";
         var _lang = JEI_Runtime().language; _value = _lang(_value);
+        if (!is_string(_value)) return "";
     }
-    if (!is_string(_value)) return "";
+    if (_value == "") return "";
     // Expand explicit item references without running reward or gameplay callbacks.
     var _at = string_pos("||Item:", _value);
     while (_at > 0) {
@@ -272,7 +273,9 @@ function JEI_Description(_value) {
         if (_at <= 0) _plain += string_copy(_value, _start, string_length(_value) - _start + 1);
         _value = _plain;
     }
-    _value = string_replace_all(string_replace_all(string_replace_all(_value, chr(13), ""), "<", ""), ">", "");
+    if (string_pos(chr(13), _value)) _value = string_replace_all(_value, chr(13), "");
+    if (string_pos("<", _value)) _value = string_replace_all(_value, "<", "");
+    if (string_pos(">", _value)) _value = string_replace_all(_value, ">", "");
     if (string_pos(chr(10), _value) <= 0) return string_pos("%verb_", _value) > 0 ? "" : string_trim(_value);
     var _lines = string_split(_value, chr(10), true);
     var _out = "";

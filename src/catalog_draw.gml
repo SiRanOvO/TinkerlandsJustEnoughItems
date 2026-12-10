@@ -28,10 +28,13 @@ function JEI_DrawCatalogGrid(_s, _l, _cream) {
     if (_s.hover >= 0 || _s.detailOpen) {
         for (var _i = 0; _i < _count; _i++) {
             var _id = _s.filtered[_first + _i];
-            if (_s.hover != _id && (!_s.detailOpen || _s.selected != _id)) continue;
+            var _selected = _s.detailOpen && _s.selected == _id;
+            if (!_selected && _s.hover != _id) continue;
             var _pos = JEI_CatalogSlotPosition(_l, _i);
-            var _r = JEI_Rect(_x + _pos[0] + _z, _y + _pos[1] + _z, _slot - 2 * _z, _slot - 2 * _z);
-            JEI_Fill(_r, _cream, _s.hover == _id ? 0.24 : 0.12);
+            var _left = _x + _pos[0]; var _top = _y + _pos[1];
+            if (_selected)
+                JEI_Fill(JEI_Rect(_left + 6 * _z, _top + _slot - 3 * _z, _slot - 12 * _z, max(1, 2 * _z)), _cream, 0.85);
+            else JEI_Fill(JEI_Rect(_left + _z, _top + _z, _slot - 2 * _z, _slot - 2 * _z), _cream, 0.24);
         }
     }
     var _cache = _s.catalogSurface;

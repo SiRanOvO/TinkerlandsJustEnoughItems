@@ -142,13 +142,39 @@ function JEI_SettingsSections(_tab) {
 }
 
 function JEI_LayoutSettings(_s, _l, _x, _y) {
-    var _z = _l.z;
+    var _tab = _s.configTab; var _scroll = _s.configScroll[_tab];
+    var _layout = _s.configGeometry;
+    if (!is_struct(_layout) || _layout.tab != _tab || _layout.x != _x || _layout.y != _y ||
+        _layout.z != _l.z || _layout.scroll != _scroll) {
+        _layout = JEI_ConfigGeometry(_tab, _x, _y, _l.z, _scroll);
+        _s.configScroll[@ _tab] = _layout.scroll;
+        _s.configGeometry = _layout;
+    }
+    // Only immutable geometry is reused. Values, hover and input state stay live.
     _l.panel = _l.popup;
+    _l.tabs = _layout.tabs;
+    _l.configViewport = _layout.configViewport;
+    _l.configScrollMax = _layout.configScrollMax;
+    _l.configTrack = _layout.configTrack;
+    _l.configThumb = _layout.configThumb;
+    _l.configSections = _layout.configSections;
+    if (_tab == 0) {
+        _l.columnsRow = _layout.columnsRow;
+        _l.catalogOrder = _layout.catalogOrder;
+        _l.editCatalog = _layout.editCatalog;
+        _l.options = _layout.options;
+        _l.developer = _layout.developer;
+        _l.columnControls = _layout.columnControls;
+    } else _l.bindings = _layout.bindings;
+}
+
+function JEI_ConfigGeometry(_tab, _x, _y, _z, _scroll) {
+    var _l = {tab:_tab, x:_x, y:_y, z:_z};
     _l.tabs = [JEI_Rect(_x + 28 * _z, _y + 89 * _z, 294 * _z, 38 * _z),
         JEI_Rect(_x + 328 * _z, _y + 89 * _z, 294 * _z, 38 * _z)];
     var _bodyTop = 142; var _bodyBottom = 462;
     _l.configViewport = [_x + 28 * _z, _y + _bodyTop * _z, _x + 609 * _z, _y + _bodyBottom * _z];
-    var _sections = JEI_SettingsSections(_s.configTab);
+    var _sections = JEI_SettingsSections(_tab);
     var _content = 4;
     for (var _i = 0; _i < array_length(_sections); _i++) {
         _content += 24 + (_i > 0 ? 13 : 0);
@@ -158,8 +184,8 @@ function JEI_LayoutSettings(_s, _l, _x, _y) {
     var _visible = _bodyBottom - _bodyTop;
     var _max = max(0, _content - _visible);
     _l.configScrollMax = _max;
-    var _offset = clamp(_s.configScroll[_s.configTab], 0, _max);
-    _s.configScroll[@ _s.configTab] = _offset;
+    var _offset = clamp(_scroll, 0, _max);
+    _l.scroll = _offset;
     _l.configTrack = JEI_Rect(_x + 615 * _z, _l.configViewport[1], 10 * _z, _visible * _z);
     _l.configThumb = undefined;
     if (_max > 0) {
@@ -180,20 +206,22 @@ function JEI_LayoutSettings(_s, _l, _x, _y) {
             _top += _entry[1] * _z;
         }
     }
-    if (_s.configTab == 0) {
+    if (_tab == 0) {
         _l.columnsRow = _rows.columns;
         _l.catalogOrder = _rows.catalogOrder;
         _l.editCatalog = _rows.editCatalog;
-        array_push(_l.options, _rows.autoPause);
+        _l.options = [_rows.autoPause];
         _l.developer = _rows.developer;
         var _arrowsY = (_l.columnsRow[1] + _l.columnsRow[3]) / 2 - 15 * _z;
         _l.columnControls = [JEI_Rect(_x + 495 * _z, _arrowsY, 26 * _z, 30 * _z),
             JEI_Rect(_x + 580 * _z, _arrowsY, 26 * _z, 30 * _z)];
     } else {
+        _l.bindings = [];
         var _names = JEI_BindingNames();
         for (var _i = 0; _i < array_length(_names); _i++)
             array_push(_l.bindings, variable_struct_get(_rows, _names[_i]));
     }
+    return _l;
 }
 
 function JEI_DetailTagLayout(_s, _z) {
@@ -240,4 +268,19 @@ function JEI_DetailDescriptionLayout(_s, _z) {
     _layout = {doc:_doc, scale:_scale, font:_font, lines:_lines, overflow:_overflow};
     _s.detailDescriptionLayout = _layout;
     return _layout;
+}
+
+function JEI_DetailStationLabel(_s, _recipe, _scale, _limit) {
+    var _name = JEI_StationName(_recipe);
+    if (_s.viewMode == "uses") _name = JEI_InlineUI(JEI_Text("uses") + " · ") + _name;
+    var _font = variable_global_get("__FONTS").normalString;
+    var _label = _s.detailStationLabel;
+    if (is_struct(_label) && _label.source == _name && _label.font == _font &&
+        _label.scale == _scale && _label.limit == _limit) return _label;
+    // Both input and drawing lay out the detail; share the text measurement, not the hit box.
+    var _width = JEI_TextWidth(_name, _scale, _font);
+    var _shown = _width <= _limit ? _name : JEI_FitWidth(_name, _scale, _limit, _font);
+    _label = {source:_name, font:_font, scale:_scale, limit:_limit, text:_shown, width:min(_width, _limit)};
+    _s.detailStationLabel = _label;
+    return _label;
 }

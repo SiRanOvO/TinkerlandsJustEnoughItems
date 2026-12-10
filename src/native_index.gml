@@ -4,14 +4,35 @@ function JEI_NativeIndexInfo() {
     return variable_global_get("__JEI_NativeIndex");
 }
 
-function JEI_NativeIndexPart(_file, _offset, _part) {
+function JEI_NativeIndexBuffer(_file, _offset, _part) {
     var _packed = buffer_create(_part[1], buffer_fixed, 1);
     buffer_load_partial(_packed, _file, _offset + _part[0], _part[1], 0);
     var _raw = -1;
     if (buffer_sha1(_packed, 0, _part[1]) == _part[2]) _raw = buffer_decompress(_packed);
     buffer_delete(_packed);
+    return _raw;
+}
+
+function JEI_NativeIndexPart(_file, _offset, _part, _blocks = undefined) {
+    var _raw = JEI_NativeIndexBuffer(_file, _offset, _part);
     if (_raw < 0) return undefined;
-    var _json = buffer_read(_raw, buffer_string);
+    if (array_length(_part) == 4) {
+        var _base = JEI_NativeIndexBuffer(_file, _offset, _blocks[_part[3]]);
+        if (_base < 0) { buffer_delete(_raw); return undefined; }
+        // Copy the unchanged ends from the base; parse only the exact target JSON.
+        var _baseLength = buffer_peek(_raw, 0, buffer_u32);
+        var _prefix = buffer_peek(_raw, 4, buffer_u32);
+        var _suffix = buffer_peek(_raw, 8, buffer_u32);
+        var _middle = buffer_peek(_raw, 12, buffer_u32);
+        var _merged = buffer_create(_prefix + _middle + _suffix, buffer_fixed, 1);
+        if (_prefix > 0) buffer_copy(_base, 0, _prefix, _merged, 0);
+        if (_middle > 0) buffer_copy(_raw, 16, _middle, _merged, _prefix);
+        if (_suffix > 0) buffer_copy(_base, _baseLength - _suffix, _suffix, _merged, _prefix + _middle);
+        buffer_delete(_base);
+        buffer_delete(_raw);
+        _raw = _merged;
+    }
+    var _json = buffer_peek(_raw, 0, buffer_string);
     buffer_delete(_raw);
     return json_parse(_json);
 }
@@ -65,10 +86,11 @@ function JEI_BindNativeIndex(_j, _data) {
     variable_global_set("__JEI_ItemKeys", _w.keyCache);
     _w.items = _data.items; _w.allRecipes = _data.allRecipes;
     _w.sources = _data.sources; _w.development = _data.development;
+    _w.byItem = _data.byItem; _w.byUses = _data.byUses; _w.acquisitions = _data.acquisitions;
     _w.hiddenCount = _data.meta.hiddenCount; _w.cubeCount = _data.meta.cubeCount; _w.cubeSkipped = _data.meta.cubeSkipped;
     JEI_RestoreCubeIds(_w);
-    _j.nativeLinks = [[_data.sourceRows, _data.sourceLabels], [_data.byItem, _w.byItem, _w.allRecipes], [_data.byUses, _w.byUses, _w.allRecipes],
-        [_data.acquisitions, _w.acquisitions, _data.sourceRows]];
+    _j.nativeLinks = [[_data.sourceRows, _data.sourceLabels], [_w.byItem, _w.allRecipes], [_w.byUses, _w.allRecipes],
+        [_w.acquisitions, _data.sourceRows]];
     _j.part = 0; _j.at = 0; _j.stage = -1;
     return true;
 }
@@ -77,7 +99,7 @@ function JEI_NativeIndexStep(_j) {
     var _read = _j.nativeRead;
     if (is_struct(_read)) {
         var _part = _read.blocks[_read.entry[_read.at]];
-        var _value = JEI_NativeIndexPart(_read.file, _read.offset, _part);
+        var _value = JEI_NativeIndexPart(_read.file, _read.offset, _part, _read.blocks);
         if (is_undefined(_value)) { _j.nativeRead = undefined; _j.stage = 0; return; }
         variable_struct_set(_read.data, _read.fields[_read.at], _value);
         _read.at++;
@@ -88,20 +110,30 @@ function JEI_NativeIndexStep(_j) {
         return;
     }
     var _links = _j.nativeLinks[_j.part];
+    var _target = _links[1];
     var _labels = _j.part == 0;
     if (!_labels && _j.at == 0) _j.nativeKeys = variable_struct_get_names(_links[0]);
     var _length = _labels ? array_length(_links[0]) : array_length(_j.nativeKeys);
     var _end = min(_j.at + 64, _length);
-    for (var _i = _j.at; _i < _end; _i++) {
+    var _i = _j.at;
+    var _remaining = 512;
+    while (_i < _end) {
         if (_labels) {
-            var _source = _links[0][_i]; _source.name = _links[1][_source.name];
+            var _source = _links[0][_i]; _source.name = _target[_source.name];
         } else {
-            var _key = _j.nativeKeys[_i];
-            variable_struct_set(_links[1], _key, JEI_CacheLinks(_links[2], variable_struct_get(_links[0], _key)));
+            var _ordinals = variable_struct_get(_links[0], _j.nativeKeys[_i]);
+            var _count = array_length(_ordinals);
+            // Budget by links as well as lists; even one large list must advance the job.
+            if (_count > _remaining && _i > _j.at) break;
+            // build.py checked the exact blocks verified above. Disk caches still use JEI_CacheLinks.
+            for (var _link = 0; _link < _count; _link++)
+                _ordinals[@ _link] = _target[_ordinals[_link]];
+            _remaining -= _count;
         }
+        _i++;
     }
-    _j.at = _end;
-    if (_end < _length) return;
+    _j.at = _i;
+    if (_i < _length) return;
     _j.at = 0; _j.part++;
     if (_j.part == array_length(_j.nativeLinks)) {
         _j.nativeLinks = undefined; _j.nativeKeys = undefined; _j.part = 0;

@@ -46,6 +46,14 @@ function JEI_Update() {
     var _world = JEI_WorldReady();
     var _inventoryFn = JEI_Runtime().inventoryOpen;
     var _inventory = _world && _inventoryFn();
+    if (_world && !_inventory && !_s.pauseOwned && !_s.captureLeft && !_s.captureRight) {
+        // No pause or gesture to hand back. Modal state cannot affect a closed panel.
+        JEI_BackgroundCatalog(_s, 2500);
+        JEI_SyncInventory(_s, false);
+        _s.frameCapture = false;
+        JEI_SyncGuard(_s, false);
+        return;
+    }
     var _cooking = _world && !is_undefined(JEI_CookingController());
     var _modal = _world && JEI_OtherModalOpen(_cooking);
     var _codex = _world && instance_exists(objGUICodexController);
@@ -55,7 +63,11 @@ function JEI_Update() {
         if (_s.developer) JEI_ToggleDeveloper(_s);
         _s.cheat = false;
         JEI_ResetCapture(_s); JEI_SyncGuard(_s, false);
-        if (JEI_CubeFingerprint() > 0) JEI_BackgroundCatalog(_s, !_s.catalogReady ? 28000 : 8000);
+        if (JEI_CubeFingerprint() > 0) {
+            // The menu remains alive briefly during world loading; do not pace that transition.
+            var _titleWarmup = instance_exists(objMenuMain) && !instance_exists(objWorldController) && !instance_exists(objTransition);
+            JEI_BackgroundCatalog(_s, !_s.catalogReady ? 28000 : 8000, _titleWarmup);
+        }
         if (_s.catalogReady) JEI_SearchNamesTick(_s, 1200, false);
         return;
     }
@@ -87,13 +99,14 @@ function JEI_Update() {
     var _l = JEI_Layout(_s, _gw, _gh);
     JEI_UpdateIngredientPicker(_s, _l, _input);
     var _storagePopup = JEI_StoragePopupOnTop(_s) || JEI_CookingPopupOnTop(_s);
-    var _inventoryClose = _s.pauseOwned && JEI_InventoryPressed();
+    var _inventoryClose = (_s.pauseOwned || _s.configOpen) && JEI_InventoryPressed();
     var _capturedOnClose = false;
-    if (_inventory && (_storagePopup || array_length(_input.pressed) > 0 || _s.searchFocused || _s.binding != "" || _s.configOpen || _inventoryClose)) {
+    var _layoutMayChange = _storagePopup || array_length(_input.pressed) > 0 || _s.searchFocused || _s.binding != "" || _inventoryClose;
+    if (_inventory && (_layoutMayChange || _s.configOpen)) {
         // Capture any pointer gesture started in settings before a key closes it.
-        if (_s.configOpen && _s.binding == "" && JEI_InventoryPressed()) _capturedOnClose = JEI_CaptureGameplay(_s, _input, _l);
+        if (_s.configOpen && _s.binding == "" && _inventoryClose) _capturedOnClose = JEI_CaptureGameplay(_s, _input, _l);
         JEI_Keyboard(_s, _input, _l);
-        if (_s.open) _l = JEI_Layout(_s, _gw, _gh);
+        if (_s.open && _layoutMayChange) _l = JEI_Layout(_s, _gw, _gh);
     }
     if (!_s.open && !_capturedOnClose && !_s.captureLeft && !_s.captureRight) { _s.frameCapture = false; JEI_SyncGuard(_s, false); return; }
     if (!_capturedOnClose) JEI_CaptureGameplay(_s, _input, _l);
