@@ -9,7 +9,7 @@ import zlib
 from tools.build_native_index import MEMBER, decode_blocks, read_blocks, validate_link_targets
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.9.5'
+VERSION = '1.9.6'
 PACKAGE_NAME = f'Just_Enough_Items_{VERSION}.zip'
 LANGUAGES = ('english', 'spanish', 'french', 'german', 'portuguese', 'japanese',
              'korean', 'chinese_traditional', 'chinese_simplified', 'russian')
@@ -44,7 +44,8 @@ def build(destination=None, suite=None, live_only=False, index_dir=None):
                                                 'input_adapter.gml', 'runtime_adapter.gml', 'cooking_adapter.gml', 'text.gml', 'pinyin_data.gml', 'pinyin.gml', 'search.gml',
                                                 'settings.gml', 'layout_helpers.gml', 'overlay.gml', 'overlay_input.gml',
                                                 'catalog_draw.gml', 'overlay_draw.gml', 'detail_draw.gml', 'overlay_tooltip.gml',
-                                                'catalog_jobs.gml', 'catalog_cache.gml', 'native_index.gml', 'search_jobs.gml', 'search_exclusions.gml')) + '\n' + source
+                                                'catalog_jobs.gml', 'catalog_cache.gml', 'native_index.gml', 'catalog_order.gml',
+                                                'search_jobs.gml', 'search_exclusions.gml')) + '\n' + source
             if suite and filename == 'events.gml':
                 source += '\n' + suite
             source = source.replace('@VERSION@', VERSION).replace('@NATIVE_INDEX@', index_info)

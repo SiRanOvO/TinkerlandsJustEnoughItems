@@ -16,11 +16,14 @@ function JEI_ViewRecipes(_s) {
 
 function JEI_UnsortedViewRecipes(_s) {
     if (_s.viewMode == "category") {
+        // Selection and catalog activation invalidate this page's unsorted list.
+        if (!is_undefined(_s.categoryRecipes)) return _s.categoryRecipes;
         var _out = [];
         for (var _i = 0; _i < array_length(_s.allRecipes); _i++) {
             var _r = _s.allRecipes[_i];
             if (JEI_CategoryKey(_r) == _s.category) array_push(_out, _r);
         }
+        _s.categoryRecipes = _out;
         return _out;
     }
     return _s.viewMode == "uses" ? JEI_Uses(_s, _s.selected) : JEI_Recipes(_s, _s.selected);
@@ -264,7 +267,6 @@ function JEI_UpdateSearchName(_row, _doc, _pinyinEnabled) {
     var _template = JEI_ItemNameTemplate(_row[2], _key);
     var _name = _template ? JEI_LocalizedItemName(_row, true) : string(_row[2]);
     if (_doc.displayName == _name && _doc.internalKey == _key && _doc.pinyinEnabled == _pinyinEnabled) return;
-    if (!is_undefined(_doc.displayName)) variable_struct_remove(_doc, "catalogOrderKey");
     _doc.displayName = _name; _doc.internalKey = _key;
     _doc.resourceKey = string_lower(_key);
     _doc.rawName = _row[2];

@@ -19,33 +19,40 @@ function JEI_CatalogValid(_s) {
         _s.cubeFingerprint == JEI_CubeFingerprint() && _s.itemCount == array_length(_items) &&
         _s.recipeCount == array_length(_recipes) && _s.cookCount == (is_array(_cooks) ? array_length(_cooks) : 0);
 }
-function JEI_UseCatalog(_s, _cache) {
+function JEI_UseCatalog(_s, _cache, _order = undefined) {
     JEI_CatalogCopy(_cache, _s);
-    JEI_ActivateCatalog(_s);
+    JEI_ActivateCatalog(_s, _order);
 }
-function JEI_ActivateCatalog(_s) {
+function JEI_ActivateCatalog(_s, _order = undefined) {
     _s.catalogReady = true; _s.catalogJob = undefined;
     _s.tooltipCache = undefined;
     _s.storageRecipeOrder = undefined;
+    _s.categoryRecipes = undefined;
     _s.queryCache = {}; _s.queryCacheKeys = []; _s.searchJob = undefined; _s.filterQuery = undefined;
+    if (is_struct(_order) && _order.source == _s.normalItems && _order.order == _s.settings.catalogOrder)
+        _s.queryCache.catalogOrder = _order;
     _s.nameScan = -1; _s.namePack = -1; _s.nextNameScan = 0;
     JEI_RequestSearch(_s); JEI_RecipeRows(_s);
 }
 function JEI_ResetWorldSession(_s) {
     var _pending = _s.catalogJob;
+    var _order = undefined;
     if (_s.catalogReady && _s.acquisitionsReady && JEI_CatalogValid(_s)) {
         var _cache = {}; JEI_CatalogCopy(_s, _cache); variable_global_set("__JEI_Catalog", _cache);
+        // Reuse only the permutation of these same rows. A partial name scan
+        // can already have changed a sort key without clearing the cache yet.
+        if (!JEI_ExclusionIndexUpdating(_s)) _order = variable_struct_get(_s.queryCache, "catalogOrder");
     }
     JEI_FreeCatalogSurface(_s);
     JEI_Init(_s);
-    if (variable_global_exists("__JEI_Catalog")) {
+    // The published writer's catalog takes precedence. Activate it just once.
+    var _resume = is_struct(_pending) && JEI_CatalogValid(_pending.work);
+    if (_resume && _pending.corePublished) JEI_UseCatalog(_s, _pending.work, _order);
+    else if (variable_global_exists("__JEI_Catalog")) {
         var _cache = variable_global_get("__JEI_Catalog");
-        if (JEI_CatalogValid(_cache)) JEI_UseCatalog(_s, _cache);
+        if (JEI_CatalogValid(_cache)) JEI_UseCatalog(_s, _cache, _order);
     }
-    if (is_struct(_pending) && JEI_CatalogValid(_pending.work)) {
-        if (_pending.corePublished) JEI_UseCatalog(_s, _pending.work);
-        _s.catalogJob = _pending;
-    }
+    if (_resume) _s.catalogJob = _pending;
 }
 function JEI_NewCatalogWork() {
     var _w = {}; JEI_Init(_w);

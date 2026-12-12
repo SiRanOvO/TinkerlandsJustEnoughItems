@@ -1,0 +1,159 @@
+{
+  "version": "1.9.6",
+  "steam_build_id": "27119567",
+  "package_sha256": "8b83b03bd6a5dfed71e392264d4513c9e2d6593e1b552e747f9a397959fec067",
+  "passed": 668,
+  "checks": {
+    "catalog-interactions": 64,
+    "world-performance": 7,
+    "performance-probe": 107,
+    "search-tests": 76,
+    "engine-tests": 222,
+    "cache-tests": 47,
+    "cold-world": 1,
+    "world-ui-saved": 33,
+    "input-tests": 64,
+    "ime-tests": 8,
+    "font-state-tests": 3,
+    "world-ui": 32,
+    "ui-preview": 4
+  },
+  "build_contract_checks": 3,
+  "tested_languages": [
+    "english",
+    "spanish",
+    "french",
+    "german",
+    "portuguese",
+    "japanese",
+    "korean",
+    "chinese_traditional",
+    "chinese_simplified",
+    "russian"
+  ],
+  "coexisting_packages": [
+    "Modlist_v1.4.4.zip",
+    "Point_Shop_1.0.1.zip",
+    "SiRans_QoL_1.6.0.zip"
+  ],
+  "public_source_rebuild_matches_all_members": true,
+  "original_game_mods_saves_unchanged_during_tests": true,
+  "cache_written_by": "1.9.5",
+  "core_and_sources_cache_hits": true,
+  "performance": {
+    "baseline": "1.9.5",
+    "locale": "chinese_simplified",
+    "method": "Alternate old and new callbacks in the same process, reversing order every pair. Other applications were active. Measurements are specific to these scenes.",
+    "iron_anvil": {
+      "station": {
+        "paired_medians_ms": [
+          [
+            53.4915,
+            23.715
+          ],
+          [
+            52.1065,
+            23.1875
+          ],
+          [
+            53.9575,
+            24.3155
+          ],
+          [
+            53.3525,
+            23.49
+          ]
+        ],
+        "base": {
+          "median_ms": 53.2685,
+          "p95_ms": 78.506,
+          "frames": 240
+        },
+        "candidate": {
+          "median_ms": 23.516,
+          "p95_ms": 32.187,
+          "frames": 240
+        }
+      },
+      "station_paused": {
+        "paired_medians_ms": [
+          [
+            55.7455,
+            23.3705
+          ],
+          [
+            53.947,
+            22.3795
+          ],
+          [
+            57.2795,
+            24.853
+          ],
+          [
+            55.5695,
+            22.1895
+          ]
+        ],
+        "base": {
+          "median_ms": 55.285,
+          "p95_ms": 86.068,
+          "frames": 240
+        },
+        "candidate": {
+          "median_ms": 22.818,
+          "p95_ms": 33.085,
+          "frames": 240
+        }
+      }
+    },
+    "query_work": "32 uncached queries per round. Times cover request and search callbacks excluding time between frames.",
+    "rounds": {
+      "base": [
+        {
+          "total_work_ms": 419.488,
+          "updates": 199,
+          "longest_slice_ms": 5.081
+        },
+        {
+          "total_work_ms": 438.801,
+          "updates": 206,
+          "longest_slice_ms": 6.055
+        },
+        {
+          "total_work_ms": 427.528,
+          "updates": 203,
+          "longest_slice_ms": 2.561
+        },
+        {
+          "total_work_ms": 441.715,
+          "updates": 209,
+          "longest_slice_ms": 2.43
+        }
+      ],
+      "candidate": [
+        {
+          "total_work_ms": 215.375,
+          "updates": 107,
+          "longest_slice_ms": 2.363
+        },
+        {
+          "total_work_ms": 224.535,
+          "updates": 113,
+          "longest_slice_ms": 2.402
+        },
+        {
+          "total_work_ms": 234.066,
+          "updates": 116,
+          "longest_slice_ms": 5.913
+        },
+        {
+          "total_work_ms": 227.459,
+          "updates": 113,
+          "longest_slice_ms": 2.336
+        }
+      ]
+    },
+    "matching_ordered_queries": 32,
+    "matching_sorted_subsets": 10
+  }
+}

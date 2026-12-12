@@ -231,10 +231,7 @@ function JEI_Frame(_s, _input, _gw, _gh, _l = undefined) {
         if (JEI_Hit(_l.toggle, _input.x, _input.y)) JEI_ToolbarAction(_s, _input);
         else if (_insideContent && JEI_Hit(_l.category, _input.x, _input.y) && _l.variants > 0) {
             var _r = JEI_ViewRecipes(_s)[_s.variant];
-            JEI_Select(_s, _s.selected, "category");
-            _s.category = JEI_CategoryKey(_r);
-            _s.storageRecipeOrder = undefined;
-            JEI_RecipeRows(_s);
+            JEI_Select(_s, _s.selected, "category", JEI_CategoryKey(_r));
         } else if (_headerPaging && JEI_Hit(_l.recipePrevious, _input.x, _input.y)) JEI_ChangeDetailPage(_s, _l, -1);
         else if (_headerPaging && JEI_Hit(_l.recipeNext, _input.x, _input.y)) JEI_ChangeDetailPage(_s, _l, 1);
         else if (_insideContent && _l.detailPages > 1 && JEI_Hit(_l.materialPrevious, _input.x, _input.y)) _s.detailPage = JEI_PageIndex(_s.detailPage, -1, _l.detailPages);

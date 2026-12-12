@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.en.md)
 
+## 1.9.6
+
+[1.9.6 发布说明](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/tag/v1.9.6)
+
 ## 1.9.5
 
 - 普通物品名直接参与搜索构建；重铸和怪物名称模板照旧展开。减少重复的分类检查和说明文本分配，不变更搜索结果、首帧或缓存格式。

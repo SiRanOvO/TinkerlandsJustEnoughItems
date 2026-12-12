@@ -2,6 +2,10 @@
 
 [简体中文](CHANGELOG.md) · [English README](docs/readme/README.en.md)
 
+## 1.9.6
+
+[1.9.6 release notes](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/tag/v1.9.6)
+
 ## 1.9.5
 
 - Index ordinary item names directly while preserving reforge and monster-name expansion. Skip redundant classification and description allocations without changing search results, first-frame content, or cache formats.
