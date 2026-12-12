@@ -1,6 +1,7 @@
 // Query the packed columns with native substring search; yield between matches.
 function JEI_SearchIndexStart(_s) {
     _s.searchMetadataContext = undefined;
+    _s.displayDirty = false;
     _s.searchBlobs = {name:[], modName:[], tooltip:[], tags:[], category:[], nativeId:[], resourceKey:[]};
     _s.searchRows = []; _s.normalItems = [];
     _s.queryCache = {}; _s.queryCacheKeys = []; _s.searchJob = undefined;
@@ -44,12 +45,17 @@ function JEI_SearchIndexAdd(_s, _doc, _nativeAt) {
     }
 }
 
-function JEI_PublishSearch(_s, _query, _items) {
+function JEI_PublishSearch(_s, _query, _items, _deadline = undefined) {
     if (_query != _s.search) return;
+    _s.searchJob = undefined;
+    JEI_PrepareDisplay(_s, _items, true, _deadline);
+}
+
+function JEI_CommitSearch(_s, _items) {
+    var _query = _s.search;
     _s.externalFiltered = _items;
     _s.externalSearchRevision += 1;
     _s.filterQuery = _query;
-    JEI_ApplyCatalogVisibility(_s);
     _s.filterDeveloper = _s.developer; _s.page = 0; _s.scroll = 0;
     var _key = string(_s.developer) + ":" + _query;
     if (!variable_struct_exists(_s.queryCache, _key)) array_push(_s.queryCacheKeys, _key);
@@ -59,12 +65,16 @@ function JEI_PublishSearch(_s, _query, _items) {
     }
 }
 
-function JEI_RequestSearch(_s) {
-    if (_s.filterQuery == _s.search && _s.filterDeveloper == _s.developer) { _s.searchJob = undefined; return; }
+function JEI_RequestSearch(_s, _synchronous = false) {
     if (is_struct(_s.searchJob) && _s.searchJob.query == _s.search && _s.searchJob.developer == _s.developer) return;
     _s.searchJob = undefined;
+    if (_s.filterQuery == _s.search && _s.filterDeveloper == _s.developer) {
+        if (_s.displayDirty) JEI_ApplyCatalogVisibility(_s, true);
+        return;
+    }
+    var _deadline = _synchronous ? undefined : get_timer() + 1800;
     var _key = string(_s.developer) + ":" + _s.search;
-    if (variable_struct_exists(_s.queryCache, _key)) { JEI_PublishSearch(_s, _s.search, variable_struct_get(_s.queryCache, _key)); return; }
+    if (variable_struct_exists(_s.queryCache, _key)) { JEI_PublishSearch(_s, _s.search, variable_struct_get(_s.queryCache, _key), _deadline); return; }
     var _branches = JEI_ParseSearch(_s.search, _s.developer);
     if (array_length(_branches) == 2 && array_length(_branches[0]) == 1 && array_length(_branches[1]) == 1) {
         var _first = _branches[0][0];
@@ -74,7 +84,7 @@ function JEI_RequestSearch(_s) {
             _branches = _first.negative == _second.negative ? [_branches[0]] : [];
         }
     }
-    if (array_length(_branches) == 0) { JEI_PublishSearch(_s, _s.search, _s.developer ? _s.items : _s.normalItems); return; }
+    if (array_length(_branches) == 0) { JEI_PublishSearch(_s, _s.search, _s.developer ? _s.items : _s.normalItems, _deadline); return; }
     var _union = array_length(_branches) > 1;
     if (!JEI_ExclusionIndexUpdating(_s)) {
         var _dense = _branches[0][0].negative ? undefined : JEI_PlanDenseSearch(_s, _branches);
@@ -90,21 +100,50 @@ function JEI_RequestSearch(_s) {
         items:[], output:0, sorted:false};
 }
 
+// Columns follow normalItems, so a hit already has the right public position.
+function JEI_ColumnSearchTick(_s, _job, _deadline) {
+    var _values = _job.column, _ids = _s.normalItems, _count = array_length(_ids);
+    var _needle = _job.needle, _other = _job.other, _third = _job.third;
+    var _at = _job.cursor, _items = _job.items, _negative = _job.negative;
+    while (_at < _count) {
+        var _end = min(_count, _at + 24);
+        if (_other == "") {
+            for (; _at < _end; _at++)
+                if ((string_pos(_needle, _values[_at]) > 0) != _negative) array_push(_items, _ids[_at]);
+        } else {
+            for (; _at < _end; _at++) {
+                var _value = _values[_at];
+                if (string_pos(_needle, _value) || string_pos(_other, _value) ||
+                    (_third != "" && string_pos(_third, _value))) array_push(_items, _ids[_at]);
+            }
+        }
+        if (get_timer() >= _deadline && _at < _count) {
+            _job.cursor = _at;
+            _job.items = _items;
+            return;
+        }
+    }
+    JEI_PublishSearch(_s, _job.query, _items, _deadline);
+}
+
 function JEI_DenseSearchTick(_s, _job, _deadline) {
+    if (is_array(_job.column)) { JEI_ColumnSearchTick(_s, _job, _deadline); return; }
     var _rows = _s.searchRows, _count = array_length(_rows);
     var _field = _job.field, _names = _field == "name", _developer = _job.developer;
-    var _needle = _job.needle, _other = _job.other, _either = _other != "";
+    var _needle = _job.needle, _other = _job.other, _either = _other != "", _third = _job.third;
     var _at = _job.cursor, _items = _job.items, _negative = _job.negative;
     while (_at < _count) {
         // Negative searches keep the rows of an empty block. Check the budget every 16 rows.
         var _blob = _job.blocks[_at div 32];
-        if (_negative || _at mod 32 != 0 || string_pos(_needle, _blob) || (_either && string_pos(_other, _blob))) {
+        if (_negative || _at mod 32 != 0 || string_pos(_needle, _blob) ||
+            (_either && (string_pos(_other, _blob) || (_third != "" && string_pos(_third, _blob))))) {
             var _end = min(_count, _at + 16);
             for (; _at < _end; _at++) {
                 var _doc = _rows[_at];
                 if (!_developer && _doc.hidden) continue;
                 var _value = _names ? _doc.name : variable_struct_get(_doc, _field);
-                if ((string_pos(_needle, _value) > 0 || (_either && string_pos(_other, _value) > 0)) != _negative)
+                if ((string_pos(_needle, _value) > 0 || (_either && (string_pos(_other, _value) > 0 ||
+                    (_third != "" && string_pos(_third, _value) > 0)))) != _negative)
                     array_push(_items, _doc.id);
             }
         } else _at += 32;
@@ -114,19 +153,20 @@ function JEI_DenseSearchTick(_s, _job, _deadline) {
             return;
         }
     }
-    JEI_PublishSearch(_s, _job.query, _items);
-    _s.searchJob = undefined;
+    JEI_PublishSearch(_s, _job.query, _items, _deadline);
 }
 
 function JEI_SearchTick(_s, _budget) {
     var _job = _s.searchJob; if (!is_struct(_job)) return;
     if (_job.query != _s.search || _job.developer != _s.developer) { JEI_RequestSearch(_s); _job = _s.searchJob; if (!is_struct(_job)) return; }
+    // Reserve headroom for the last batch and the native sort.
+    var _deadline = get_timer() + (_budget == 2200 ? 2000 : _budget);
+    if (variable_struct_exists(_job, "ordering")) { JEI_DisplayTick(_s, _job, _deadline); return; }
     if ((_job.exclusions || _job.dense) && JEI_ExclusionIndexUpdating(_s)) {
         // A late translation can change a document before its packed block is ready.
         _s.searchJob = undefined;
-        JEI_RequestSearch(_s); _job = _s.searchJob; if (!is_struct(_job)) return;
+        JEI_RequestSearch(_s); return;
     }
-    var _deadline = get_timer() + _budget;
     if (_job.exclusions) { JEI_ExcludeTick(_s, _job, _deadline); return; }
     if (_job.dense) { JEI_DenseSearchTick(_s, _job, _deadline); return; }
     var _rows = _s.searchRows; var _rowCount = array_length(_rows);
@@ -201,6 +241,7 @@ function JEI_SearchTick(_s, _budget) {
     }
     if (_job.union && !_job.sorted) {
         // OR branches can visit the same row in any order.
+        if (_budget >= 1800 && get_timer() + 400 >= _deadline) return;
         array_sort(_job.found, true);
         _job.sorted = true;
     }
@@ -208,7 +249,7 @@ function JEI_SearchTick(_s, _budget) {
         array_push(_job.items, _rows[_job.found[_job.output]].id); _job.output += 1;
         if (get_timer() >= _deadline) return;
     }
-    JEI_PublishSearch(_s, _job.query, _job.items); _s.searchJob = undefined;
+    JEI_PublishSearch(_s, _job.query, _job.items, _deadline);
 }
 
 function JEI_RepackSearchBlock(_docs, _blobs, _field, _block, _end) {

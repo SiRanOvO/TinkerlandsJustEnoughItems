@@ -61,7 +61,7 @@ function JEI_ToggleUserHidden(_s, _id) {
     ini_write_real("hiddenCatalog", "count", _s.settings.hiddenCount);
     for (var _i = 0; _i < array_length(_keys); _i++) ini_write_string("hiddenCatalog", "item" + string(_i), _keys[_i]);
     ini_close();
-    JEI_ApplyCatalogVisibility(_s);
+    JEI_ApplyCatalogVisibility(_s, true);
 }
 
 function JEI_SaveSettings(_s) {
@@ -166,11 +166,11 @@ function JEI_ConfigClick(_s, _l, _input) {
         else if (JEI_Hit(_l.editCatalog, _input.x, _input.y)) {
             _s.editCatalog = !_s.editCatalog;
             _s.page = 0;
-            JEI_ApplyCatalogVisibility(_s);
+            JEI_ApplyCatalogVisibility(_s, true);
         } else if (JEI_Hit(_l.catalogOrder, _input.x, _input.y)) {
             _s.settings.catalogOrder = (_s.settings.catalogOrder + 1) mod 3;
             _s.page = 0;
-            JEI_ApplyCatalogVisibility(_s);
+            JEI_ApplyCatalogVisibility(_s, true);
             JEI_SaveSettings(_s);
         } else {
             var _delta = JEI_Hit(_l.columnControls[0], _input.x, _input.y) ? -1 :

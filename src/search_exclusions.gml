@@ -112,7 +112,7 @@ function JEI_ExcludeTick(_s, _job, _deadline) {
     var _tail = array_length(_base) - _job.copyFrom;
     if (_job.copyFrom == 0) _job.items = _base;
     else if (_tail > 0) array_copy(_job.items, array_length(_job.items), _base, _job.copyFrom, _tail);
-    JEI_PublishSearch(_s, _job.query, _job.items); _s.searchJob = undefined;
+    JEI_PublishSearch(_s, _job.query, _job.items, _deadline);
 }
 
 function JEI_ExcludeScanRows(_job, _rows, _base) {
@@ -141,19 +141,25 @@ function JEI_ExcludeScanRows(_job, _rows, _base) {
     _job.copyFrom = _from; _job.ordinal = _ordinal; _job.cursor = _end;
 }
 
-// A frequent term, its complement, or a frequent pair of positive alternatives
+// A frequent term, its complement, or up to three frequent positive alternatives
 // can visit each row once. Sampling only chooses the scan method.
 function JEI_PlanDenseSearch(_s, _branches) {
-    if (array_length(_branches) > 2 || array_length(_branches[0]) != 1) return undefined;
+    if (array_length(_branches) > 3 || array_length(_branches[0]) != 1) return undefined;
     var _first = _branches[0][0];
     var _field = _first.field;
     if (_field == "nativeId" || _field == "tooltip") return undefined;
-    var _other = "";
-    if (array_length(_branches) == 2) {
+    var _other = "", _third = "";
+    if (array_length(_branches) >= 2) {
         if (_first.negative || array_length(_branches[1]) != 1) return undefined;
         var _second = _branches[1][0];
         if (_second.negative || _second.field != _field) return undefined;
         _other = _second.value;
+        if (array_length(_branches) == 3) {
+            if (array_length(_branches[2]) != 1) return undefined;
+            var _last = _branches[2][0];
+            if (_last.negative || _last.field != _field) return undefined;
+            _third = _last.value;
+        }
     }
     var _blocks = variable_struct_get(_s.searchBlobs, _field);
     var _step = max(1, array_length(_blocks) div 8);
@@ -165,9 +171,15 @@ function JEI_PlanDenseSearch(_s, _branches) {
         var _blob = _blocks[_i];
         var _count = string_count(_needle, _blob);
         if (_other != "") _count += string_count(_other, _blob);
+        if (_third != "") _count += string_count(_third, _blob);
         _hits += min(_count, 12);
         _left--;
     }
-    return {query:_s.search, developer:_s.developer, exclusions:false, dense:true,
-        field:_field, needle:_needle, other:_other, negative:_first.negative, blocks:_blocks, cursor:0, items:[]};
+    var _column = undefined;
+    if (!_s.developer && variable_struct_exists(_s.queryCache, "orders")) {
+        var _columns = variable_struct_get(_s.queryCache.orders, "columns");
+        if (is_struct(_columns)) _column = variable_struct_get(_columns, _field);
+    }
+    return {query:_s.search, developer:_s.developer, exclusions:false, dense:true, column:_column,
+        field:_field, needle:_needle, other:_other, third:_third, negative:_first.negative, blocks:_blocks, cursor:0, items:[]};
 }

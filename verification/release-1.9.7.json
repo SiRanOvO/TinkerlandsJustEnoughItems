@@ -1,0 +1,65 @@
+{
+  "version": "1.9.7",
+  "steam_build_id": "27119567",
+  "package_sha256": "948c3b16eb5eb0f8a59dec8bad9b00f07f43b125820f84be434e7965ab8660a1",
+  "passed": 1026,
+  "checks": {
+    "engine-tests": 222,
+    "input-tests": 64,
+    "search-tests": 76,
+    "cache-tests": 47,
+    "world-ui-saved": 33,
+    "catalog-interactions": 66,
+    "performance-probe": 107,
+    "order-continuity": 20,
+    "order-latency": 200,
+    "order-latency-initial": 144,
+    "ime-tests": 8,
+    "font-state-tests": 3,
+    "world-ui": 32,
+    "ui-preview": 4
+  },
+  "build_contract_checks": 3,
+  "tested_languages": [
+    "english",
+    "spanish",
+    "french",
+    "german",
+    "portuguese",
+    "japanese",
+    "korean",
+    "chinese_traditional",
+    "chinese_simplified",
+    "russian"
+  ],
+  "coexisting_packages": [
+    "Modlist_v1.4.5.zip",
+    "Point_Shop_1.0.1.zip",
+    "SiRans_QoL_1.6.1.zip"
+  ],
+  "public_source_rebuild_matches_all_members": true,
+  "original_game_mods_saves_unchanged_during_tests": true,
+  "cache_written_by": "1.9.6",
+  "core_and_sources_cache_hits": true,
+  "performance": {
+    "baseline": "1.9.6",
+    "locale": "chinese_simplified",
+    "method": "Two serial comparisons in opposite order on the stable title screen. Other applications were active. Timing covers JEI input and update calls only. Results are specific to these scenarios.",
+    "paired_actions": 344,
+    "same_visible_and_external_id_sequences": true,
+    "versions": [
+      "1.9.6",
+      "1.9.7"
+    ],
+    "actions_with_call_over_3ms": [
+      94,
+      2
+    ],
+    "longest_call_ms": [
+      52.363,
+      5.209
+    ],
+    "visible_items": 2616,
+    "notes": "The second comparison includes an idle period of 180 updates. Before preparation completes, results can take more updates. Some exclusion queries also took more updates."
+  }
+}

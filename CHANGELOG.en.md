@@ -2,6 +2,10 @@
 
 [简体中文](CHANGELOG.md) · [English README](docs/readme/README.en.md)
 
+## 1.9.7
+
+[1.9.7 release notes](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/tag/v1.9.7)
+
 ## 1.9.6
 
 [1.9.6 release notes](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/tag/v1.9.6)

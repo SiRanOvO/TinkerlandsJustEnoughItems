@@ -29,10 +29,10 @@ function JEI_ActivateCatalog(_s, _order = undefined) {
     _s.storageRecipeOrder = undefined;
     _s.categoryRecipes = undefined;
     _s.queryCache = {}; _s.queryCacheKeys = []; _s.searchJob = undefined; _s.filterQuery = undefined;
-    if (is_struct(_order) && _order.source == _s.normalItems && _order.order == _s.settings.catalogOrder)
-        _s.queryCache.catalogOrder = _order;
+    if (is_struct(_order) && _order.source == _s.normalItems)
+        _s.queryCache.orders = _order;
     _s.nameScan = -1; _s.namePack = -1; _s.nextNameScan = 0;
-    JEI_RequestSearch(_s); JEI_RecipeRows(_s);
+    JEI_RequestSearch(_s, true); JEI_RecipeRows(_s);
 }
 function JEI_ResetWorldSession(_s) {
     var _pending = _s.catalogJob;
@@ -41,7 +41,7 @@ function JEI_ResetWorldSession(_s) {
         var _cache = {}; JEI_CatalogCopy(_s, _cache); variable_global_set("__JEI_Catalog", _cache);
         // Reuse only the permutation of these same rows. A partial name scan
         // can already have changed a sort key without clearing the cache yet.
-        if (!JEI_ExclusionIndexUpdating(_s)) _order = variable_struct_get(_s.queryCache, "catalogOrder");
+        if (!JEI_ExclusionIndexUpdating(_s)) _order = variable_struct_get(_s.queryCache, "orders");
     }
     JEI_FreeCatalogSurface(_s);
     JEI_Init(_s);
@@ -261,7 +261,15 @@ function JEI_CatalogStep(_j) {
 
 function JEI_BackgroundCatalog(_s, _budget, _titleWarmup = false) {
     var _start = get_timer();
-    if (_s.catalogReady && _s.acquisitionsReady && !is_struct(_s.catalogJob) && JEI_CatalogValid(_s)) return;
+    if (_s.catalogReady && _s.acquisitionsReady && !is_struct(_s.catalogJob) && JEI_CatalogValid(_s)) {
+        var _orders = JEI_OrderCache(_s);
+        if (!_orders.ready && !is_struct(_s.searchJob) && !JEI_ExclusionIndexUpdating(_s)) {
+            var _next = is_struct(_orders.views[1]) ? 2 : 1;
+            if (JEI_WarmOrder(_s, _next, _start + min(_budget, 1100)))
+                _orders.ready = is_struct(_orders.views[1]) && is_struct(_orders.views[2]);
+        }
+        return;
+    }
     if (!is_struct(_s.catalogJob)) {
         if (variable_global_exists("__JEI_Catalog")) {
             var _cache = variable_global_get("__JEI_Catalog");
@@ -277,24 +285,27 @@ function JEI_BackgroundCatalog(_s, _budget, _titleWarmup = false) {
     if (_j.usedNativeIndex && _j.stage == 9) _budget = min(_budget, _searchBudget);
     var _deadline = get_timer() + _budget;
     var _beforeSearch = _j.stage < 9;
-    while (_j.stage < 14 && get_timer() < _deadline) {
+    while (_j.stage < 14 && !(_j.coreReady && !_j.corePublished) && get_timer() < _deadline) {
         JEI_CatalogStep(_j);
         if (_beforeSearch && _j.stage == 9 && _j.usedNativeIndex) {
             _deadline = min(_deadline, _start + _searchBudget);
             _beforeSearch = false;
         }
-        if (_j.coreReady && !_j.corePublished) break;
     }
+    // A saved non-default order must be ready for the very first published list.
+    var _publish = _j.coreReady && !_j.corePublished;
+    if (_publish && _s.settings.catalogOrder != 0 && !_s.developer)
+        _publish = get_timer() < _deadline && JEI_WarmOrder(_j.work, _s.settings.catalogOrder, _deadline);
     var _elapsed = get_timer() - _start; _j.cpuUs += _elapsed; _j.slices += 1;
     if (_elapsed > _j.maxSliceUs) { _j.maxSliceUs = _elapsed; _j.maxStage = _j.stage; }
-    if (_j.coreReady && !_j.corePublished) {
+    if (_publish) {
         _j.corePublished = true; _j.coreFrames = _j.slices; _j.coreUs = _j.cpuUs; _j.coreWallMs = (get_timer() - _j.started) / 1000;
         _j.sourceFrames = _j.slices;
-        JEI_UseCatalog(_s,_j.work); _s.catalogJob = _j;
+        JEI_UseCatalog(_s, _j.work, variable_struct_get(_j.work.queryCache, "orders")); _s.catalogJob = _j;
     }
     _s.catalogTiming = {cpu_ms:_j.cpuUs / 1000,max_slice_ms:_j.maxSliceUs / 1000,frames:_j.slices,max_stage:_j.maxStage,
         core_frames:_j.coreFrames,core_cpu_ms:_j.coreUs / 1000,core_wall_ms:_j.coreWallMs,total_wall_ms:(get_timer() - _j.started) / 1000,
         sources_frames:_j.sourceFrames,core_cache_hit:_j.coreHit,sources_cache_hit:_j.sourceHit,native_index:_j.usedNativeIndex,signature:_j.signature};
-    if (_j.stage < 14) return;
+    if (_j.stage < 14 || !_j.corePublished) return;
     var _cache = {}; JEI_CatalogCopy(_s,_cache); variable_global_set("__JEI_Catalog",_cache); _s.catalogJob = undefined;
 }
