@@ -29,17 +29,25 @@ function JEI_DestroyGuard(_s) {
 }
 
 function JEI_OpenGuard(_container, _open) {
-    var _a = JEI_NativeInputAdapter();
-    // Native setters take the value first and container last. Register only the
-    // hit-test surface; container_open also changes inventory focus and sounds.
-    _a.opened(_open, _container);
     var _list = variable_global_get("__CONTAINER__OPEN");
     var _at = ds_list_find_index(_list, _container);
-    if (_open && _at < 0) ds_list_add(_list, _container);
-    if (!_open && _at >= 0) ds_list_delete(_list, _at);
+    if (_open == (_at >= 0)) return;
+    // Register only for hit testing. container_open would change focus and sounds.
+    var _a = JEI_NativeInputAdapter();
+    _a.opened(_open, _container);
+    if (_open) ds_list_add(_list, _container);
+    else ds_list_delete(_list, _at);
 }
 
 function JEI_SyncGuard(_s, _captured) {
+    // Since 0.4.2 container_open_any reads the same list as mouse depth.
+    // A release after the inventory closes still consumes pointer signals,
+    // but the hit cell must never be the only open container.
+    if (_captured) {
+        var _open = variable_global_get("__CONTAINER__OPEN");
+        var _count = ds_list_size(_open);
+        _captured = _count > 1 || (_count == 1 && ds_list_find_value(_open, 0) != _s.guardContainer);
+    }
     if (!_captured) {
         if (JEI_GuardExists(_s)) JEI_OpenGuard(_s.guardContainer, false);
         return;
@@ -52,7 +60,7 @@ function JEI_SyncGuard(_s, _captured) {
         _a.scale(1, _s.guardContainer);
         _a.depth(-1000000, _s.guardContainer);
         _a.interactable(false, _s.guardContainer);
-        // container_open_any scans this registry and changes gameplay UI state.
+        // Keep the transient cell out of the persistent container registry.
         var _list = variable_global_get("__CONTAINER__LIST");
         var _at = ds_list_find_index(_list, _s.guardContainer);
         if (_at >= 0) ds_list_delete(_list, _at);
@@ -97,10 +105,7 @@ function JEI_ConsumeStorageClickTail(_s) {
 }
 
 function JEI_BlockPointerGameplay() {
-    var _keys = JEI_PointerGameplayKeys();
-    for (var _i = 0; _i < array_length(_keys); _i++) {
-        if (variable_global_exists(_keys[_i])) variable_global_set(_keys[_i], false);
-    }
+    JEI_ClearActions(JEI_PointerGameplayKeys());
 }
 
 function JEI_CaptureGameplay(_s, _input, _l) {
@@ -118,7 +123,7 @@ function JEI_CaptureGameplay(_s, _input, _l) {
 
 function JEI_BlockEditingKeys() {
     var _keys = array_concat(JEI_GameplayKeys(), ["__K_INVENTORY_PRESSED", "__K_PAUSE_PRESSED", "__K_MAP_PRESSED", "__K_CODEX_PRESSED"]);
-    for (var _i = 0; _i < array_length(_keys); _i++) if (variable_global_exists(_keys[_i])) variable_global_set(_keys[_i], false);
+    JEI_ClearActions(_keys);
 }
 
 function JEI_ConsumeKey(_key) { keyboard_clear(_key); JEI_BlockEditingKeys(); }

@@ -199,13 +199,22 @@ def pack_fields(catalogs):
 
 
 def pack_index(directory, destination, languages, base=None):
-    catalogs = {}
     exported = (native_fields(directory, lang) for lang in languages)
-    for signature, fields in chain(stored_fields(base) if base else (), exported):
+    pack_catalogs(chain(stored_fields(base) if base else (), exported), destination)
+
+
+def pack_catalogs(exports, destination):
+    """Combine live or saved exports only when duplicate signatures agree."""
+    catalogs = {}
+    for signature, fields in exports:
         order_sources(fields)
         encoded = {name: encode(value) + b'\0' for name, value in fields.items()}
-        if signature in catalogs and catalogs[signature] != encoded:
-            raise ValueError(f'Different catalogs for the same game data {signature}')
+        if signature in catalogs:
+            prior = catalogs[signature]
+            changed = sorted(k for k in prior.keys() | encoded.keys() if prior.get(k) != encoded.get(k))
+            if changed:
+                raise ValueError(f'Different catalogs for the same game data {signature}: {", ".join(changed)}')
+            continue
         catalogs[signature] = encoded
     destination.mkdir(parents=True, exist_ok=True)
     manifest, blob = pack_fields(catalogs)

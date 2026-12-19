@@ -6,9 +6,11 @@ Im Inventar von Tinkerlands lassen sich Gegenstände, Rezepte, Verwendungen und 
 
 ## Installation
 
-Lade `Just_Enough_Items_1.9.7.zip` unter [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest) herunter. Lege die ZIP-Datei unverändert in den Ordner `mods` des Spiels und starte es neu. Entferne beim Update die alte JEI-ZIP.
+Lade `Just_Enough_Items_1.10.0.zip` unter [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest) herunter. Lege die ZIP-Datei unverändert in den Ordner `mods` des Spiels und starte es neu. Entferne beim Update die alte JEI-ZIP.
 
 Die Mod-Oberfläche ist auf vereinfachtem Chinesisch und Englisch verfügbar. Die Namen der Gegenstände und Werkstationen folgen der aktuellen Spielsprache.
+
+JEI funktioniert eigenständig. Mit einer kompatiblen Version von Storage erscheinen die zugehörigen Gegenstände, Rezepte und Verwendungszwecke automatisch. In der Herstellungseinheit wählst du mit + ein Rezept aus und startest die Herstellung selbst.
 
 ## Standardsteuerung
 

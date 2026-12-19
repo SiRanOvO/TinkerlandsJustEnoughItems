@@ -1,0 +1,60 @@
+{
+  "version": "1.10.0",
+  "steam_build_id": "27515571",
+  "package_sha256": "6fbf89b433c5365ee542e524aabd65e97e1812337149729ac11b8ee6c71ad434",
+  "passed": 821,
+  "checks": {
+    "cache-tests": 54,
+    "cold-world": 1,
+    "engine-tests": 229,
+    "font-state-tests": 3,
+    "ime-tests": 8,
+    "input-tests": 68,
+    "native-index-tests": 39,
+    "performance-probe": 107,
+    "search-tests-official": 76,
+    "search-tests": 76,
+    "ui-preview": 4,
+    "world-ui-saved": 33,
+    "world-ui": 32,
+    "remaining-languages/native-index-tests": 91
+  },
+  "tested_languages": [
+    "chinese_traditional",
+    "chinese_simplified",
+    "english",
+    "spanish",
+    "french",
+    "german",
+    "portuguese",
+    "japanese",
+    "korean",
+    "russian"
+  ],
+  "scope": "Steam public, single-player, isolated Windows copies",
+  "cold_world": {
+    "scenario": "Simplified Chinese, same saved world and character, five identical companion mods, no JEI disk cache, immediate entry, Frog Leg query",
+    "measurement": {
+      "1.9.7": {
+        "unit": "ms",
+        "world_to_first_result": [
+          6681.813,
+          7320.826,
+          7415.557
+        ],
+        "median": 7320.826,
+        "first_frame_complete": true
+      },
+      "1.10.0": {
+        "unit": "ms",
+        "world_to_first_result": [
+          1213.146,
+          1334.63,
+          1502.796
+        ],
+        "median": 1334.63,
+        "first_frame_complete": true
+      }
+    }
+  }
+}

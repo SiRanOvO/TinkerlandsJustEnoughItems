@@ -1,10 +1,7 @@
 // Just Enough Items for Tinkerlands @VERSION@.
 
-function JEI_Locale() {
-    var _langs = variable_global_get("__ALL_LANGS__");
-    var _index = variable_global_get("__LANG_ENUM");
-    if (_langs[_index] == "chinese_simplified" || _langs[_index] == "chinese_traditional") return 1;
-    return 0;
+function JEI_PinyinCharacter(_char, _data = JEI_PinyinData()) {
+    return JEI_PinyinReading(ord(_char) - 13312, _data);
 }
 
 function JEI_Init(_s) {
@@ -151,7 +148,8 @@ function JEI_Alternatives(_entry) {
     var _pool = false;
     if (array_length(_entry) > 2) _pool = _entry[2] == asset_get_index("db_item_pool");
     if (!_pool) {
-        if (!is_undefined(JEI_ItemRow(_entry[0]))) array_push(_out, _entry[0]);
+        var _itemId = is_string(_entry[0]) ? JEI_NativeItemIndex(_entry[0]) : _entry[0];
+        if (!is_undefined(JEI_ItemRow(_itemId))) array_push(_out, _itemId);
         return _out;
     }
     var _db = variable_global_get("__DB_ITEM_POOL");
@@ -162,7 +160,9 @@ function JEI_Alternatives(_entry) {
     var _items = _row[2];
     for (var _i = 0; _i < array_length(_items); _i++) {
         var _item = _items[_i];
-        if (is_array(_item) && array_length(_item) > 0 && !is_undefined(JEI_ItemRow(_item[0]))) array_push(_out, _item[0]);
+        if (!is_array(_item) || array_length(_item) == 0) continue;
+        var _itemId = is_string(_item[0]) ? JEI_NativeItemIndex(_item[0]) : _item[0];
+        if (!is_undefined(JEI_ItemRow(_itemId))) array_push(_out, _itemId);
     }
     return _out;
 }
@@ -280,10 +280,6 @@ function JEI_Select(_s, _id, _mode = "recipes", _category = "") {
     _s.variant = 0;
     _s.recipeScroll = 0;
     JEI_RecipeRows(_s);
-}
-
-function JEI_Hit(_r, _x, _y) {
-    return _x >= _r[0] && _x < _r[2] && _y >= _r[1] && _y < _r[3];
 }
 
 function JEI_InputKeys() {

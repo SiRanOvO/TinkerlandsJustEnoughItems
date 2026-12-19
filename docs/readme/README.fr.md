@@ -6,9 +6,11 @@ Consultez les objets, leurs recettes, leurs usages et leurs sources depuis l’i
 
 ## Installation
 
-Téléchargez `Just_Enough_Items_1.9.7.zip` depuis [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest). Placez le ZIP tel quel dans le dossier `mods` du jeu et relancez le jeu. Retirez l’ancienne archive JEI lors d’une mise à jour.
+Téléchargez `Just_Enough_Items_1.10.0.zip` depuis [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest). Placez le ZIP tel quel dans le dossier `mods` du jeu et relancez le jeu. Retirez l’ancienne archive JEI lors d’une mise à jour.
 
 L’interface du mod est disponible en chinois simplifié et en anglais. Les noms des objets et des postes de fabrication suivent la langue du jeu.
+
+JEI fonctionne seul. Avec une version compatible de Storage, les objets, les recettes et les utilisations des ingrédients apparaissent automatiquement. Dans l’unité de fabrication, cliquez sur + pour choisir une recette, puis lancez la fabrication quand vous le souhaitez.
 
 ## Commandes par défaut
 

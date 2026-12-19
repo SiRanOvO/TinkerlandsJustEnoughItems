@@ -4,7 +4,28 @@
 
 通过 `JEI_API()` 或全局 `__JEI_API` 获取接口。字段 `version` 当前为 `1`。在 JEI 脚本加载完成后使用；可在 `OnModLoad` 或后续更新事件接入。
 
-## 配方提供器
+## 固定配方与动态提供器
+
+从 1.10.0 起，API 保持 v1，新增 `static_recipes` 能力。JEI 自动读取原生制作表、烹饪表和转化方块表。其他 Mod 在私有列表中定义的配方需要主动登记。原生材料可以是数字行号，也可以是数据库能解析的字符串键。
+
+固定配方可使用 `registerStaticRecipes(key, recipes)`。登记时传入已经解析的数据库行号，工作站使用交互实体行号。下面示例将一张仅用于显示的卡片登记在示例 Mod 名下。调用前应保证物品与工位都已注册。
+
+```gml
+var _api = variable_global_get("__JEI_API");
+if (variable_struct_exists(_api, "registerStaticRecipes")) {
+    var _register = _api.registerStaticRecipes;
+    var _station = variable_global_get("__DB_ITEM")[_tableItem][E_ITEM_DATA.build_block];
+    _register("my_mod", [{id: 1, item: _outputItem, station: _station, amount: 1,
+        groups: [{ids: [_woodItem, _palmItem], amount: 2}]}]);
+}
+```
+
+- `key` 是非空提供器名。同名调用替换整组，空数组移除，相同内容不重复登记。成功返回 `true`。无效行、空材料组、重复编号或无效用量返回 `false`，保留原有内容。
+- 每张卡片的 `id` 使用本组内唯一的正整数或非空字符串。物品、制作台、每个替代材料都用正整数行号，数量为正整数。每组的 `ids` 表示任选一种。目录中的提供器为 `static:<key>`。不执行原生制作或奖励代码。
+- JEI 按顺序保存实际数据的独立副本。物品、工位、产量、材料、用量及顺序都参与缓存校验。只改一个用量也会失效。固定配方与核心、获取途径共享同一签名，不适用的内置索引会被跳过。
+- 需要运行代码生成配方的 Mod 继续用下面的动态入口。动态回调、搜索别名及自定义可见性或搜索策略仍绕过磁盘缓存。
+
+## 动态配方提供器
 
 `registerRecipeProvider(key, callback)` 按稳定键注册，重复注册同一个键会替换旧回调并增加 `revision`。回调接收当前状态，使用 `JEI_AddRecipe(state, recipe)` 添加配方。每帧检测版本变化并安排分帧重建；调用 `refresh()` 可同步完成。提供器回调仍执行一次，应避免在回调中执行昂贵或有副作用的工作。
 
@@ -70,7 +91,7 @@ register("example_mod@item", ["example search name"]);
 
 别名作为普通名称关键词参与搜索，中文也可用拼音；不改显示名、原版 ID、标签或可见性。只在当前游戏进程保留，可在 `OnModLoad` 注册。已注册别名时绕过默认磁盘目录缓存，避免跨次启动遗留别名。JEI 自身不内置别名。
 
-1.5.2 增加磁盘缓存及分阶段就绪：`state.catalogReady` 表示物品、搜索和配方可用，`state.acquisitionsReady` 表示获取途径齐全。自定义配方提供器、`itemPolicy` 或 `searchMetadata` 时自动绕过磁盘缓存；后两种回调继续在完整获取途径准备后执行。直接修改原生表的翻译 Mod 可复用缓存，指纹覆盖实际数据与语言内容。运行中修改同长度的非名称数据，仍须增加 `revision` 或调用 `refresh()`；显式刷新保持同步。接口版本仍为 1。
+物品、搜索、配方和获取途径在目录发布时一并可用，`state.catalogReady` 与 `state.acquisitionsReady` 均已就绪。直接修改原生表的翻译 Mod 可复用匹配缓存。运行中修改同长度的非名称数据仍须增加 `revision` 或调用 `refresh()`。显式刷新同步重建目录。
 
 1.4.1 增加可选 `modDisplayName`，作为悬停卡的模组署名；缺省使用 `modName`。默认原生物品显示 `Tinkerlands`，搜索仍接受 `@原版` 等别名。`tooltip` 同时供悬停说明使用，原生数字描述 ID 会先通过语言表解析，保留原文大小写；格式颜色由 JEI 统一绘制。
 
@@ -92,4 +113,4 @@ register("example_mod@item", ["example search name"]);
 
 可选 `isSearchEditing()` 表明 JEI 文本框当前正在编辑；`getSearchMatches(query)` 仅当查询结果已发布时返回只读的 `{revision, ids}`，其中 `ids` 是以 JEI 物品行索引字符串为键的集合。只在结果修订号变化后重做外部过滤。JEI 侧栏的显示排列和玩家手动隐藏的目录条目都不影响这个结果；查询集合不额外运行搜索。
 
-Storage 页面已打开时，左键、右键和 R / U 都使用 JEI 普通浮窗，Storage 仍可见，浮窗持有鼠标输入。Esc 关闭详情，不选方。制作单元通过 `canSelectRecipe` 判断配方可用性，通过 `selectNativeRecipe` 接收当前配方。JEI 传送正在展示的配方表行索引与产物行索引；Storage 确认选中后只关闭 JEI 详情，不转移材料或制作。这个联动不注册、不覆盖 `transferRecipe`，也不将原生配方 ID 当作行索引。
+Storage 页面已打开时，左键、右键和 R / U 都使用 JEI 普通浮窗。Esc 关闭详情。普通制作使用原生配方和产物行索引。Storage 可用独立的自有配方接口接收提供器、配方编号、产物行号，逐项核对后选中专家单元或六种组合工位。仅选方成功才关闭详情，不搬运或消耗物品。这个联动不注册、不覆盖 `transferRecipe`。

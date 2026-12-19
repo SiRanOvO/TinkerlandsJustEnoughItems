@@ -26,7 +26,12 @@ function JEI_CacheHashStart(_j) {
         array_push(_globals, "__DB_" + _tables[_i]); array_push(_globals, "__STR_E_" + _tables[_i] + "_DATA");
     }
     array_push(_globals, "__LANG", "__DB_SCRIPT", "__CUBE_RECIPES");
-    _j.hashJob = {globals:_globals, table:0, at:0, keys:[], hashes:[], hash:md5_string_utf8("JEI catalog detail 15:" + string(_j.work.language)), data:undefined};
+    var _seed = "JEI catalog detail 16:" + string(_j.work.language);
+    var _sets = JEI_API().staticRecipes;
+    // A static extension changes both the recipe links and which items are visible.
+    // Include its entire ordered data before looking up the disk or packaged index.
+    if (array_length(_sets) > 0) _seed += ":static-v1:" + json_stringify(_sets);
+    _j.hashJob = {globals:_globals, table:0, at:0, keys:[], hashes:[], hash:md5_string_utf8(_seed), data:undefined};
 }
 function JEI_CacheHashStep(_j) {
     var _h = _j.hashJob;
@@ -35,7 +40,10 @@ function JEI_CacheHashStep(_j) {
     if (_h.at == 0) {
         // Native reference tables are independent of UI-only mod script identities.
         // The compiled index separately validates unresolved item callbacks against live scripts.
-        if (_name == "__DB_SCRIPT") _h.nativeTables = _h.hash;
+        if (_name == "__DB_SCRIPT") {
+            _h.nativeTables = _h.hash;
+            _h.hash = md5_string_utf8(_h.hash + ":native-ingredient-keys-v1");
+        }
         _h.data = variable_global_exists(_name) ? variable_global_get(_name) : undefined;
         _h.keys = is_struct(_h.data) ? variable_struct_get_names(_h.data) : [];
         _h.hash = md5_string_utf8(_h.hash + _name);
@@ -79,6 +87,8 @@ function JEI_CacheFields(_kind) {
 }
 function JEI_CacheRecipeKey(_recipe) {
     if (_recipe.provider == "craft") return "craft:" + string(_recipe.nativeRecipeIndex);
+    if (string_pos("static:", _recipe.provider) == 1)
+        return json_stringify([_recipe.provider, _recipe.id, _recipe.item]);
     return _recipe.provider + ":" + string(_recipe.id) + ":" + string(_recipe.item);
 }
 

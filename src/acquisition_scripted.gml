@@ -46,6 +46,20 @@ function JEI_AddBoxAcquisitions(_s) {
         var _outputs = ["batmerang", "accesory_boomerang_case", "fishing_oldboot", "fishing_plasticbag", "fishing_used_fishbait"];
         for (var _i = 0; _i < array_length(_outputs); _i++) JEI_AcquisitionAdd(_s, JEI_NativeItemIndex(_outputs[_i]), _source);
     }
+    var _giftId = JEI_NativeItemIndex("xmas_gift_bag");
+    var _gift = JEI_AcquisitionRecord(_items, _giftId);
+    if (JEI_AcquisitionField(_items, _gift, "cs_onitemuse") == "cs_item_christmas_gift_bag") {
+        // The bag rolls the potion pool and chooses additional Xmas items separately.
+        var _giftSource = JEI_AcquisitionSource("source_open_item", JEI_Name(_giftId), _gift[5], "ITEM", _gift);
+        var _extras = ["gift_wrap", "frost_heart", "xmas_gift_bag", "xmas_cookie", "xmas_milk", "xmas_ornaments"];
+        for (var _n = 0; _n < array_length(_extras); _n++)
+            JEI_AcquisitionAdd(_s, JEI_NativeItemIndex(_extras[_n]), _giftSource);
+        var _potions = JEI_AcquisitionRecord(_s.acquisitionPoolDB, "potion_any");
+        if (is_array(_potions)) {
+            var _pool = JEI_AcquisitionPool(_s, _potions[0]);
+            for (var _n = 0; _n < array_length(_pool); _n++) JEI_AcquisitionAdd(_s, _pool[_n], _giftSource);
+        }
+    }
 }
 
 function JEI_AddStarterAcquisitions(_s) {
@@ -155,7 +169,7 @@ function JEI_AddSummonerAcquisitions(_s, _markOnly = false) {
         "frog_prince", "huntress", "iron_devourer", "lord_paxillus", "magma_construct", "magma_worm",
         "metal_spider", "moth", "night_phoenix", "orku_orku", "pirate_leader", "plant", "tut_cmon"];
     var _goods = [
-        ["christmas", "soul_christmas", "summon_christmas_boss"],
+        ["christmas", "soul_xmas", "summon_xmas_boss"],
         ["corrupted_king", "soul_corrupted_slimeking", "summon_corrupted_king"],
         ["fairy", "fae_soul", "fae_gem"],
         ["grim_reaper", "soul_grim_reaper", "cursed_doll"],

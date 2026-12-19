@@ -6,9 +6,11 @@ Tinkerlands のインベントリ画面で、アイテム、レシピ、用途�
 
 ## インストール
 
-[GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest) から `Just_Enough_Items_1.9.7.zip` をダウンロードし、展開せずにゲームの `mods` フォルダーに入れて、ゲームを起動し直してください。更新時は古い JEI の ZIP を取り除いてください。
+[GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest) から `Just_Enough_Items_1.10.0.zip` をダウンロードし、展開せずにゲームの `mods` フォルダーに入れて、ゲームを起動し直してください。更新時は古い JEI の ZIP を取り除いてください。
 
 Mod の画面表示は簡体字中国語と英語に対応しています。アイテム名と作業台名はゲームの言語設定に従います。
+
+JEI は単独で使用できます。対応する Storage を一緒に導入すると、倉庫のアイテム、レシピ、素材の用途が自動で表示されます。製作ユニットでは「+」でレシピを選択し、製作は手動で開始します。
 
 ## 既定の操作
 

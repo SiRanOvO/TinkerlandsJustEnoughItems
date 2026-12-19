@@ -133,6 +133,19 @@ function JEI_CatalogStep(_j) {
         if (_i >= _w.cookCount) { JEI_CatalogNext(_j); return; }
         JEI_BuildCookRow(_w, _j.cooks[_i]);
     } else if (_j.stage == 4) {
+        // Keep native cube rows last so the cache can restore their native int64 IDs.
+        var _sets = JEI_API().staticRecipes;
+        if (_j.part < array_length(_sets)) {
+            var _set = _sets[_j.part];
+            if (_i <= array_length(_set[1])) {
+                JEI_AddStaticRecipe(_w, _set[0], _set[1][_i-1]);
+                _j.at += 1;
+            } else {
+                _j.part += 1;
+                _j.at = 1;
+            }
+            return;
+        }
         var _providers = JEI_API().providers;
         if (_j.provider >= array_length(_providers)) {
             _j.stage = 10; _j.at = 1; _j.part = 0; return;

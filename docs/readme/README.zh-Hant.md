@@ -6,9 +6,11 @@
 
 ## 安裝
 
-從[GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest)下載 `Just_Enough_Items_1.9.7.zip`，將 ZIP 原樣放入遊戲的 `mods` 資料夾，然後重新啟動遊戲。升級時請移除舊版 JEI ZIP。
+從[GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest)下載 `Just_Enough_Items_1.10.0.zip`，將 ZIP 原樣放入遊戲的 `mods` 資料夾，然後重新啟動遊戲。升級時請移除舊版 JEI ZIP。
 
 模組介面提供簡體中文和英文，物品與工作站名稱沿用遊戲目前的語言。
+
+JEI 可以單獨使用。若同時安裝相容的 Storage，倉庫物品、配方和材料用途會自動顯示。在製作單元中點擊配方旁的「+」可選取配方，製作仍由你手動啟動。
 
 ## 預設操作
 

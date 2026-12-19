@@ -6,11 +6,13 @@ Just Enough Items for Tinkerlands 是一款游戏内物品与配方查询模组�
 
 ## 安装
 
-在 [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest) 下载 `Just_Enough_Items_1.9.7.zip`，将 ZIP 原样放入 Tinkerlands 安装目录的 `mods` 文件夹，再启动游戏。升级时移除旧版 JEI ZIP，避免同时加载两个版本。
+在 [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest) 下载 `Just_Enough_Items_1.10.0.zip`，将 ZIP 原样放入 Tinkerlands 安装目录的 `mods` 文件夹，再启动游戏。升级时移除旧版 JEI ZIP，避免同时加载两个版本。
 
 模组界面提供简体中文和英文。物品和工作站名称沿用游戏当前的译名，也支持已加载的汉化模组。
 
 本版适用于 Steam 正式版。在背包、快捷栏或宝箱悬停物品也能按 R 查配方、按 U 查用途。单人打开菜锅时，搜索成品后点击「+」即可填入背包中的食材，再点菜锅的「烹饪」。
+
+JEI 可以独立使用。若同时安装兼容的 Storage，仓库物品、配方和材料用途会自动显示。在制作单元里点击配方旁的“+”可以选方，由你决定何时制作。
 
 ## 默认操作
 

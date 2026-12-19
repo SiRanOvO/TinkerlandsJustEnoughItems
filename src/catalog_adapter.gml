@@ -7,7 +7,7 @@ function JEI_NativeCatalogDisposition(_key) {
             return "omit_from_catalog";
         case "kl_altar": case "npc_stylish": case "npc_skeleton": case "laboratory_forge": case "orku_orku_altar":
             return "native_station_only";
-        case "prisma_sword": case "prisma_staff": case "prisma_bow": case "summon_christmas_boss":
+        case "prisma_sword": case "prisma_staff": case "prisma_bow":
             return "native_unreleased";
     }
     return "";

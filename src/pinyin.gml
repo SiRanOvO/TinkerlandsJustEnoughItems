@@ -1,8 +1,9 @@
+// Generated from SiRanLib/src/pinyin.gml.
 // Transliteration is based on the currently displayed name, including mod edits.
-function JEI_Pinyin(_text) {
+function JEI_Pinyin(_text, _data = undefined) {
     var _length = string_length(_text);
     if (string_byte_length(_text) == _length) return "";
-    var _data = JEI_PinyinData();
+    if (is_undefined(_data)) _data = JEI_PinyinData();
     var _word = variable_struct_get(_data.words, _text);
     if (!is_undefined(_word)) return _word;
     var _full = ""; var _initials = ""; var _chinese = false;
@@ -17,10 +18,6 @@ function JEI_Pinyin(_text) {
         }
     }
     return _chinese ? _full + " " + _initials : "";
-}
-
-function JEI_PinyinCharacter(_char, _data = JEI_PinyinData()) {
-    return JEI_PinyinReading(ord(_char) - 13312, _data);
 }
 
 function JEI_PinyinReading(_offset, _data) {
