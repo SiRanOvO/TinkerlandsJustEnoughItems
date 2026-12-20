@@ -11,6 +11,7 @@ function JEI_Layout(_s, _gw, _gh) {
     var _pages = max(1, ceil(array_length(_s.filtered) / _capacity));
     var _storageModal = JEI_StorageDetailModal(_s);
     var _l = {z: _z, gw: _gw, gh: _gh, w: _w, h: _gh, x: 0, y: 0, cols: _cols, rows: _rows,
+        detailOpen:_s.detailOpen, configOpen:_s.configOpen, revision:_s.catalogDrawRevision,
         slot: 48 * _z, capacity: _capacity, pages: _pages, panel: JEI_Rect(0, 0, _w, _gh),
         sidebar: JEI_Rect(0, 0, _w, _gh), grid: JEI_Rect(16 * _z, _top, _cols * 48 * _z, _rows * 48 * _z),
         previous: JEI_Rect(16 * _z, _top - 36 * _z, 34 * _z, 30 * _z),
@@ -36,12 +37,8 @@ function JEI_Layout(_s, _gw, _gh) {
     var _compact = _recipeCount > 0 && _current.provider != "cube" && array_length(_current.groups) <= 3;
     var _entries = _s.configOpen ? [] : JEI_AcquisitionEntries(_s);
     var _entryCount = array_length(_entries);
-    if (_recipeCount == 0 && _entryCount > 0) {
-        var _groups = 0;
-        for (var _i = 0; _i < _entryCount; _i++) if (variable_struct_exists(_entries[_i], "kind")) _groups += 1;
-        var _sourceRows = array_length(JEI_Acquisitions(_s, _s.selected));
-        _l.sourceRowLimit = clamp(_groups + _sourceRows, 2, _l.sourceRowLimit);
-    }
+    if (_recipeCount == 0 && _entryCount > 0)
+        _l.sourceRowLimit = clamp(_s.sourceEntries.totalRows, 2, _l.sourceRowLimit);
     var _sourceHeight = _entryCount == 0 ? 208 : 170 + _l.sourceRowLimit * 55;
     var _bodyHeight = (_s.configOpen ? 510 :
         (_recipeCount == 0 ? _sourceHeight : (_compact ? 320 : 449))) * _z;

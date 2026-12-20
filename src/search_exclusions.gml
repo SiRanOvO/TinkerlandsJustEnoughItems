@@ -162,23 +162,25 @@ function JEI_PlanDenseSearch(_s, _branches) {
         }
     }
     var _blocks = variable_struct_get(_s.searchBlobs, _field);
-    var _step = max(1, array_length(_blocks) div 8);
-    var _left = ceil(array_length(_blocks) / _step);
-    var _hits = 0, _needle = _first.value;
-    // At most 12 hits per sample, so 40 already requires four occupied blocks.
-    for (var _i = 0; _hits < 40; _i += _step) {
-        if (_hits + 12 * _left < 40) return undefined;
-        var _blob = _blocks[_i];
-        var _count = string_count(_needle, _blob);
-        if (_other != "") _count += string_count(_other, _blob);
-        if (_third != "") _count += string_count(_third, _blob);
-        _hits += min(_count, 12);
-        _left--;
-    }
-    var _column = undefined;
-    if (!_s.developer && variable_struct_exists(_s.queryCache, "orders")) {
-        var _columns = variable_struct_get(_s.queryCache.orders, "columns");
-        if (is_struct(_columns)) _column = variable_struct_get(_columns, _field);
+    var _column = undefined, _needle = _first.value;
+    if (!_s.developer && _field == "modName" && array_length(_s.origins.runs) <= 32) _column = _s.origins.runs;
+    else {
+        var _step = max(1, array_length(_blocks) div 8);
+        var _left = ceil(array_length(_blocks) / _step), _hits = 0;
+        // At most 12 hits per sample, so 40 already requires four occupied blocks.
+        for (var _i = 0; _hits < 40; _i += _step) {
+            if (_hits + 12 * _left < 40) return undefined;
+            var _blob = _blocks[_i];
+            var _count = string_count(_needle, _blob);
+            if (_other != "") _count += string_count(_other, _blob);
+            if (_third != "") _count += string_count(_third, _blob);
+            _hits += min(_count, 12);
+            _left--;
+        }
+        if (!_s.developer && variable_struct_exists(_s.queryCache, "orders")) {
+            var _columns = variable_struct_get(_s.queryCache.orders, "columns");
+            if (is_struct(_columns)) _column = variable_struct_get(_columns, _field);
+        }
     }
     return {query:_s.search, developer:_s.developer, exclusions:false, dense:true, column:_column,
         field:_field, needle:_needle, other:_other, third:_third, negative:_first.negative, blocks:_blocks, cursor:0, items:[]};

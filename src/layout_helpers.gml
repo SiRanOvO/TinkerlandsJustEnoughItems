@@ -119,12 +119,19 @@ function JEI_ApplyCatalogExclusions(_s, _l) {
 }
 
 function JEI_LayoutSourceRows(_l, _entries, _px, _y, _offset, _limit) {
-    var _z = _l.z;
-    var _count = min(_limit, array_length(_entries) - _offset);
-    for (var _i = 0; _i < _count; _i++) {
+    var _z = _l.z, _pitch = 55 * _z;
+    var _start = 0, _end = min(_limit, array_length(_entries) - _offset);
+    // Mixed recipe/source panels scroll the content behind a scissor.
+    // Keep one neighbouring row for partially visible text and icons.
+    var _clip = _l.recipeViewport;
+    if (is_array(_clip)) {
+        _start = max(0, floor((_clip[1] - _y) / _pitch) - 1);
+        _end = min(_end, ceil((_clip[3] - _y) / _pitch) + 1);
+    }
+    var _width = _l.storageModal && _l.variants > 0 ? 550 : 600;
+    for (var _i = _start; _i < _end; _i++) {
         var _entry = _entries[_offset + _i];
-        var _width = _l.storageModal && _l.variants > 0 ? 550 : 600;
-        var _rect = JEI_Rect(_px + 25 * _z, _y + _i * 55 * _z, _width * _z, 51 * _z);
+        var _rect = JEI_Rect(_px + 25 * _z, _y + _i * _pitch, _width * _z, 51 * _z);
         if (variable_struct_exists(_entry, "source")) array_push(_l.sourceSlots, {rect:_rect, source:_entry.source});
         else array_push(_l.sourceGroups, {rect:_rect, kind:_entry.kind, expanded:_entry.expanded});
     }

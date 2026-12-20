@@ -1,7 +1,7 @@
 // Catalog data survives UI/world resets; no player state is cached here.
 function JEI_CatalogFields() {
     return ["items","byItem","byUses","allRecipes","acquisitions","sources","development","hiddenCount","scriptKeys",
-        "searchDocs","searchRows","searchBlobs","normalItems","pinyinEnabled","language","itemCount","recipeCount","cookCount",
+        "searchDocs","searchRows","searchBlobs","normalItems","origins","pinyinEnabled","language","itemCount","recipeCount","cookCount",
         "providerRevision","cubeFingerprint","cubeCount","cubeSkipped","acquisitionsReady"];
 }
 function JEI_CatalogCopy(_from, _to) {
@@ -74,8 +74,8 @@ function JEI_NewCatalogJob(_w, _cache) {
         items:variable_global_get("__DB_ITEM"), itemIds:{}, recipes:variable_global_get("__DB_RECIPE"),
         cooks:variable_global_exists("__DB_COOK") ? variable_global_get("__DB_COOK") : [],
         itemScript:asset_get_index("db_item"),
-        cache:_cache,signature:"",reader:undefined,writer:undefined,usedNativeIndex:false,coreReady:false,corePublished:false,
-        acquired:[],acquiredAt:0,
+        cache:_cache,signature:"",reader:undefined,writer:undefined,usedNativeIndex:false,extension:undefined,coreReady:false,corePublished:false,
+        acquired:[],acquiredAt:0,extendedIndex:false,previous:undefined,reusedSearchBlocks:0,plan:undefined,
         sourceReadTried:false,coreHit:false,sourceHit:false,coreFrames:0,coreUs:0,sourceFrames:0,
         started:get_timer(),coreWallMs:0,cpuUs:0,maxSliceUs:0,slices:0,maxStage:0,
         acquisitionTables:["MOB","NPC","QUEST","CONTRACT","ISLAND","BIOME","LOOT","INTERACTABLE","BLOCK","TOP","TILE"],
@@ -83,14 +83,14 @@ function JEI_NewCatalogJob(_w, _cache) {
 }
 function JEI_CatalogNext(_j) { _j.stage += 1; _j.at = 1; _j.part = 0; }
 
-function JEI_CatalogStep(_j) {
+function JEI_CatalogStep(_j, _deadline=0) {
     var _w = _j.work; var _i = _j.at;
     if (_j.stage == -3) {
         if (!variable_struct_exists(_j, "hashJob")) JEI_CacheHashStart(_j);
         if (JEI_CacheHashStep(_j)) {
             _j.reader = JEI_CacheReadBegin("core",_j.signature);
             if (is_struct(_j.reader)) _j.stage = -2;
-            else if (!JEI_BeginNativeIndex(_j)) _j.stage = 0;
+            else if (!JEI_BeginNativeIndex(_j,true)) _j.stage = 0;
         }
         return;
     }
@@ -104,6 +104,8 @@ function JEI_CatalogStep(_j) {
         return;
     }
     if (_j.stage == -1) { JEI_NativeIndexStep(_j); return; }
+    if (_j.stage == -4) { JEI_ExtensionStep(_j); return; }
+    if (_j.stage == -5) { JEI_ReadSearchReuse(_j); return; }
     if (_j.stage == 12 || _j.stage == 13) {
         if (_j.cache) {
             // With no file to validate, publish the catalog before hashing the game data.
@@ -213,6 +215,7 @@ function JEI_CatalogStep(_j) {
         if (_reason != "") { variable_struct_set(_w.development, string(_id), _reason); _w.hiddenCount += 1; }
     } else if (_j.stage == 9) {
         if (_i >= array_length(_w.items)) {
+            _j.previous = undefined;
             _w.searchMetadataContext = undefined;
             _j.coreReady = true; _j.stage = _j.cache ? 12 : 14; _j.at = 1; return;
         }
@@ -223,6 +226,15 @@ function JEI_CatalogStep(_j) {
             _w.searchMetadataContext.packFields = ["name", "modName", "tooltip", "tags", "category", "nativeId", "resourceKey"];
             // The verified native index already supplies both final counts.
             if (_j.usedNativeIndex) {
+                if (is_struct(_j.plan) && is_undefined(_j.previous)) {
+                    var _plan=JEI_NativeIndexPart(_j.plan.file,_j.plan.offset,_j.plan.part);
+                    if (is_array(_plan)) {
+                        _w.searchMetadataContext.plan={groups:array_create(_plan[0],undefined),slots:_plan[1],
+                            words:_plan[2], checks:_plan[3], language:JEI_Runtime().language};
+                        _j.plan=undefined;
+                        _w.searchMetadataContext.planCount=array_length(_plan[1]);
+                    }
+                }
                 var _count = array_length(_w.items);
                 _w.searchRows = array_create(_count);
                 _w.normalItems = array_create(_count - _w.hiddenCount);
@@ -232,7 +244,20 @@ function JEI_CatalogStep(_j) {
                 _w.searchMetadataContext.visibleAt = 0;
             }
         }
-        JEI_BuildSearchRow(_w, _w.items[_i], _j.usedNativeIndex ? _i : -1);
+        // Keep one search cursor per slice. Check the same deadline after
+        // every row (or checked block) without redispatching all job stages.
+        var _items=_w.items, _length=array_length(_items);
+        if (_i < _w.searchMetadataContext.planCount) _i = JEI_ApplySearchPlan(_w, _i, _deadline);
+        else while (_i<_length) {
+            if (_i mod 32==0 && is_struct(_j.previous) && JEI_UseSearchBlock(_j,_i)) _i+=32;
+            else {
+                JEI_BuildSearchRow(_w,_items[_i],_j.usedNativeIndex ? _i : -1);
+                _i++;
+            }
+            if (_deadline==0 || get_timer()>=_deadline) break;
+        }
+        _j.at=_i;
+        return;
     } else if (_j.stage == 10) {
         if (!_j.sourceReadTried) {
             _j.sourceReadTried = true;
@@ -292,14 +317,14 @@ function JEI_BackgroundCatalog(_s, _budget, _titleWarmup = false) {
     }
     if (!JEI_CatalogValid(_s.catalogJob.work)) JEI_BeginCatalog(_s);
     var _j = _s.catalogJob;
-    // Search rows generate most of the startup scratch. Keep their share of a
-    // frame bounded, including while the original game is allocating a world.
+    // During world entry, only spread out writes after the directory is usable.
+    if (_j.corePublished && !_titleWarmup) _budget = min(_budget, 1400);
     var _searchBudget = _titleWarmup ? 10000 : 18000;
     if (_j.usedNativeIndex && _j.stage == 9) _budget = min(_budget, _searchBudget);
     var _deadline = get_timer() + _budget;
     var _beforeSearch = _j.stage < 9;
     while (_j.stage < 14 && !(_j.coreReady && !_j.corePublished) && get_timer() < _deadline) {
-        JEI_CatalogStep(_j);
+        JEI_CatalogStep(_j,_deadline);
         if (_beforeSearch && _j.stage == 9 && _j.usedNativeIndex) {
             _deadline = min(_deadline, _start + _searchBudget);
             _beforeSearch = false;
@@ -318,7 +343,8 @@ function JEI_BackgroundCatalog(_s, _budget, _titleWarmup = false) {
     }
     _s.catalogTiming = {cpu_ms:_j.cpuUs / 1000,max_slice_ms:_j.maxSliceUs / 1000,frames:_j.slices,max_stage:_j.maxStage,
         core_frames:_j.coreFrames,core_cpu_ms:_j.coreUs / 1000,core_wall_ms:_j.coreWallMs,total_wall_ms:(get_timer() - _j.started) / 1000,
-        sources_frames:_j.sourceFrames,core_cache_hit:_j.coreHit,sources_cache_hit:_j.sourceHit,native_index:_j.usedNativeIndex,signature:_j.signature};
+        sources_frames:_j.sourceFrames,core_cache_hit:_j.coreHit,sources_cache_hit:_j.sourceHit,native_index:_j.usedNativeIndex,
+        extended_index:_j.extendedIndex,search_blocks_reused:_j.reusedSearchBlocks,signature:_j.signature};
     if (_j.stage < 14 || !_j.corePublished) return;
     var _cache = {}; JEI_CatalogCopy(_s,_cache); variable_global_set("__JEI_Catalog",_cache); _s.catalogJob = undefined;
 }

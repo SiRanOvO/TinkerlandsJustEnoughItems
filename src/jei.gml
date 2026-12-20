@@ -18,6 +18,7 @@ function JEI_Init(_s) {
     _s.viewMode = "recipes";
     _s.category = "";
     _s.categoryRecipes = undefined;
+    _s.paintLayout = undefined;
     _s.page = 0;
     _s.detailPage = 0;
     _s.pauseOwned = false;
@@ -236,6 +237,7 @@ function JEI_Recipes(_s, _id) {
 }
 
 function JEI_RecipeRows(_s) {
+    _s.paintLayout = undefined;
     _s.sourceEntries = undefined;
     _s.rows = [];
     _s.cubeGrid = [];
@@ -258,7 +260,7 @@ function JEI_RecipeRows(_s) {
     }
 }
 
-function JEI_Select(_s, _id, _mode = "recipes", _category = "") {
+function JEI_Select(_s, _id, _mode = "recipes", _category = "", _stationItem = -1) {
     _s.recipeCopyNotice = undefined;
     _s.cookingFillNotice = "";
     _s.cookingFillPreview = undefined;
@@ -273,7 +275,7 @@ function JEI_Select(_s, _id, _mode = "recipes", _category = "") {
     _s.viewMode = _mode;
     _s.storageRecipeOrder = undefined;
     _s.category = _category;
-    _s.categoryRecipes = undefined;
+    _s.categoryRecipes = _mode == "category" ? JEI_CategoryRecipes(_s, _category, _stationItem) : undefined;
     _s.sourceExpanded = {};
     _s.sourceOffset = 0;
     _s.detailPage = 0;

@@ -54,7 +54,7 @@ function JEI_NativeIndexFile() {
     return _found;
 }
 
-function JEI_BeginNativeIndex(_j) {
+function JEI_BeginNativeIndex(_j, _tryBase = false) {
     var _info = JEI_NativeIndexInfo();
     if (is_undefined(_info)) return false;
     var _file = JEI_NativeIndexFile();
@@ -62,9 +62,17 @@ function JEI_BeginNativeIndex(_j) {
     var _manifest = JEI_NativeIndexPart(_file, 0, _info);
     if (!is_struct(_manifest)) return false;
     var _entry = variable_struct_get(_manifest.sets, _j.nativeSignature);
-    if (is_undefined(_entry)) return false;
+    if (is_undefined(_entry)) {
+        if (!_tryBase || !variable_struct_exists(_manifest,"bases")) return false;
+        var _base = JEI_BaseTables(_j.work);
+        if (!is_struct(_base)) return false;
+        _base.manifest = _manifest;
+        _j.extension = _base;
+    }
+    var _stamp = variable_struct_exists(_manifest,"identities") ? variable_struct_get(_manifest.identities,_j.nativeSignature) : undefined;
     _j.nativeRead = {file:_file, offset:_info[0] + _info[1], fields:_manifest.fields,
-        blocks:_manifest.blocks, entry:_entry, data:{}, at:0};
+        blocks:_manifest.blocks, entry:_entry, data:{}, at:0, searchBase:_stamp,
+        searchPlans:variable_struct_get(_manifest,"searchPlans")};
     _j.stage = -1;
     return true;
 }
@@ -82,13 +90,15 @@ function JEI_BindNativeIndex(_j, _data) {
         if (variable_struct_exists(_live, _key) != variable_struct_get(_data.callbacks, _key)) return false;
     }
     var _w = _j.work;
+    if (is_struct(_j.extension) && !JEI_PrepareExtension(_j, _data)) return false;
     _w.scriptKeys = _live; _w.keyCache.keys = _data.itemKeys;
-    variable_global_set("__JEI_ItemKeys", _w.keyCache);
+    if (!is_struct(_j.extension)) variable_global_set("__JEI_ItemKeys", _w.keyCache);
     _w.items = _data.items; _w.allRecipes = _data.allRecipes;
     _w.sources = _data.sources; _w.development = _data.development;
     _w.byItem = _data.byItem; _w.byUses = _data.byUses; _w.acquisitions = _data.acquisitions;
     _w.hiddenCount = _data.meta.hiddenCount; _w.cubeCount = _data.meta.cubeCount; _w.cubeSkipped = _data.meta.cubeSkipped;
     JEI_RestoreCubeIds(_w);
+    if (_j.cache && !is_struct(_j.extension)) _w.cacheLinks = JEI_SaveNativeLinks(_data);
     _j.nativeLinks = [[_data.sourceRows, _data.sourceLabels], [_w.byItem, _w.allRecipes], [_w.byUses, _w.allRecipes],
         [_w.acquisitions, _data.sourceRows]];
     _j.part = 0; _j.at = 0; _j.stage = -1;
@@ -98,13 +108,33 @@ function JEI_BindNativeIndex(_j, _data) {
 function JEI_NativeIndexStep(_j) {
     var _read = _j.nativeRead;
     if (is_struct(_read)) {
+        if (is_undefined(_read.entry)) {
+            var _base = _j.extension;
+            if (!JEI_CacheHashStep(_base)) return;
+            var _record = variable_struct_get(_base.manifest.bases, _base.nativeSignature);
+            if (!is_array(_record) || _record[1]!=_base.firstItem || _record[2]!=_base.firstRecipe || _record[3]!=_base.firstNPC) {
+                _j.nativeRead = undefined; _j.extension = undefined; _j.stage = 0; return;
+            }
+            _read.entry = variable_struct_get(_base.manifest.sets, _record[0]);
+            _read.searchBase = _base.nativeSignature;
+            _base.previousKeys = _record[4];
+            _base.manifest = undefined; _base.hashJob = undefined;
+            return;
+        }
         var _part = _read.blocks[_read.entry[_read.at]];
         var _value = JEI_NativeIndexPart(_read.file, _read.offset, _part, _read.blocks);
-        if (is_undefined(_value)) { _j.nativeRead = undefined; _j.stage = 0; return; }
+        if (is_undefined(_value)) { _j.nativeRead = undefined; _j.extension = undefined; _j.stage = 0; return; }
         variable_struct_set(_read.data, _read.fields[_read.at], _value);
         _read.at++;
         if (_read.at == array_length(_read.fields)) {
-            if (!JEI_BindNativeIndex(_j, _read.data)) _j.stage = 0;
+            if (!JEI_BindNativeIndex(_j, _read.data)) { _j.extension = undefined; _j.stage = 0; }
+            else {
+                _j.work.searchBase = _read.searchBase;
+                if (is_struct(_read.searchPlans) && !is_undefined(_read.searchBase)) {
+                    var _part=variable_struct_get(_read.searchPlans,_read.searchBase);
+                    if (is_array(_part)) _j.plan={file:_read.file,offset:_read.offset,part:_part};
+                }
+            }
             _j.nativeRead = undefined;
         }
         return;
@@ -137,6 +167,7 @@ function JEI_NativeIndexStep(_j) {
     _j.at = 0; _j.part++;
     if (_j.part == array_length(_j.nativeLinks)) {
         _j.nativeLinks = undefined; _j.nativeKeys = undefined; _j.part = 0;
+        if (is_struct(_j.extension)) { _j.stage = -4; return; }
         _j.work.acquisitionsReady = true; _j.usedNativeIndex = true; _j.stage = 9;
     }
 }

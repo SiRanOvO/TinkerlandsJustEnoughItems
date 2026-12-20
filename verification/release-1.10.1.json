@@ -1,0 +1,81 @@
+{
+  "version": "1.10.1",
+  "steam_build_id": "27515571",
+  "package_sha256": "316e012a25bb10284e7e8a1293f40febd23863fdfb6a0951ad75cb4690b08bb7",
+  "passed": 821,
+  "checks": {
+    "engine-tests": 229,
+    "input-tests": 68,
+    "ime-tests": 8,
+    "search-tests": 76,
+    "search-tests-official": 76,
+    "ui-preview": 4,
+    "performance-probe": 107,
+    "cache-tests": 54,
+    "world-ui": 32,
+    "world-ui-saved": 33,
+    "font-state-tests": 3,
+    "cold-world": 1,
+    "native-index-tests": 52,
+    "remaining-languages/native-index-tests": 78
+  },
+  "tested_languages": [
+    "english",
+    "spanish",
+    "french",
+    "german",
+    "portuguese",
+    "japanese",
+    "korean",
+    "chinese_traditional",
+    "chinese_simplified",
+    "russian"
+  ],
+  "scope": "Steam public, single-player, isolated Windows copies. The official Chinese search test omits the translation mod.",
+  "comparison": {
+    "setup": "Same Simplified Chinese save and character, five other mods. Medians from load request or world entry to the first complete item detail. Whole-process peak private commit.",
+    "daily": "No new items. Empty cache at start, local cache at reload.",
+    "one": "One additional item without a recipe or script. Empty cache.",
+    "measurements": {
+      "daily-start": {
+        "runs_per_version": 4,
+        "1.10.0": {
+          "request_to_detail_ms": 3530.815,
+          "world_to_detail_ms": 2016.29,
+          "peak_MiB": 2531.99
+        },
+        "1.10.1": {
+          "request_to_detail_ms": 1428.687,
+          "world_to_detail_ms": 77.811,
+          "peak_MiB": 2532.725
+        }
+      },
+      "daily-reload": {
+        "runs_per_version": 2,
+        "1.10.0": {
+          "request_to_detail_ms": 1686.573,
+          "world_to_detail_ms": 75.659,
+          "peak_MiB": 2495.625
+        },
+        "1.10.1": {
+          "request_to_detail_ms": 1326.347,
+          "world_to_detail_ms": 78.606,
+          "peak_MiB": 2515.021
+        }
+      },
+      "one-start": {
+        "runs_per_version": 2,
+        "1.10.0": {
+          "request_to_detail_ms": 22620.73,
+          "world_to_detail_ms": 20740.505,
+          "peak_MiB": 2642.777
+        },
+        "1.10.1": {
+          "request_to_detail_ms": 1529.649,
+          "world_to_detail_ms": 74.428,
+          "peak_MiB": 2533.037
+        }
+      }
+    }
+  }
+}

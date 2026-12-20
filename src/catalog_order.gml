@@ -56,11 +56,12 @@ function JEI_OrderCache(_s) {
 function JEI_StartOrder(_j, _source) {
     _j.source = _source;
     _j.keys = array_create(array_length(_source));
+    _j.originOrder = undefined;
     if (_j.full) _j.rank = array_create(array_length(_source));
     // Reuse the normal name-order walk for the most frequent broad search fields.
     if (_j.full && _j.slot == 1) {
         var _size = array_length(_source);
-        _j.columns = {name:array_create(_size), resourceKey:array_create(_size), modName:array_create(_size)};
+        _j.columns = {name:array_create(_size), resourceKey:array_create(_size)};
     }
     _j.phase = 1;
 }
@@ -69,6 +70,10 @@ function JEI_StartOrder(_j, _source) {
 function JEI_WarmOrder(_s, _order, _deadline) {
     var _orders = JEI_OrderCache(_s);
     if (is_struct(_orders.views[_order])) return true;
+    if (_order == 2 && is_struct(_orders.views[1]) && array_length(_s.origins.runs) == 1) {
+        _orders.views[@ 2] = _orders.views[1];
+        return true;
+    }
     var _j = _orders.pending;
     if (!is_struct(_j) || _j.order != _order) {
         _j = {developer:false, ordering:true, order:_order, slot:_order, view:undefined, full:true,
@@ -191,13 +196,51 @@ function JEI_FewCatalogGaps(_total, _count) {
     return (_total - _count) * 64 <= _count;
 }
 
+// Mod order uses the exact same name order inside each origin. With few
+// contiguous origins, sort their prefixes once and reuse the existing ranks.
+// Fragmented catalogs keep the ordinary, interruptible string-key path.
+function JEI_OriginOrder(_orders, _runs) {
+    var _names = _orders.views[1];
+    if (!is_struct(_names)) return undefined;
+    var _size = array_length(_runs);
+    if (_size == 0 || _size > 32) return undefined;
+    var _prefixes = array_create(_size);
+    for (var _i = 0; _i < _size; _i++) _prefixes[@ _i] = string_lower(_runs[_i].origin) + chr(1);
+    array_sort(_prefixes, true);
+    return {runs:_runs, prefixes:_prefixes, rank:_names.rank, next:0, from:0, offset:0};
+}
+
+function JEI_OriginKeys(_j, _deadline) {
+    var _g = _j.originOrder, _runs = _g.runs, _rank = _g.rank;
+    var _keys = _j.keys, _count = array_length(_keys), _i = _j.cursor;
+    while (_i < _count) {
+        if (_i == _g.from) {
+            var _origin = string_lower(_runs[_g.next].origin) + chr(1);
+            _g.offset = array_get_index(_g.prefixes, _origin) * _count;
+            _g.next++;
+            _g.from = _g.next < array_length(_runs) ? _runs[_g.next].start : _count;
+        }
+        var _end = min(_g.from, _i + 32), _offset = _g.offset;
+        // Lexicographic (origin, name rank, original index). The final
+        // component lets the decoder recover the source row without a map.
+        for (; _i < _end; _i++) _keys[@ _i] = (_offset + _rank[_i]) * _count + _i;
+        if (!is_undefined(_deadline) && get_timer() >= _deadline) break;
+    }
+    _j.cursor = _i;
+    if (_i == _count) _j.phase = 2;
+}
+
 function JEI_OrderKeys(_s, _j, _deadline) {
+    if (_j.full && _j.slot == 2) {
+        if (_j.cursor == 0) _j.originOrder = JEI_OriginOrder(JEI_OrderCache(_s),_s.origins.runs);
+        if (is_struct(_j.originOrder)) { JEI_OriginKeys(_j, _deadline); return; }
+    }
     var _items = _j.source, _keys = _j.keys, _count = array_length(_items);
     var _rows = _s.searchRows, _docs = _s.searchDocs, _at = _j.from;
     var _full = _j.full, _developer = _j.developer, _i = _j.cursor;
     var _collect = _full && _j.slot == 1;
     if (_collect) {
-        var _names = _j.columns.name, _resources = _j.columns.resourceKey, _mods = _j.columns.modName;
+        var _names = _j.columns.name, _resources = _j.columns.resourceKey;
     }
     var _byOrigin = _j.order == 2, _separator = chr(1), _origin = _j.origin, _prefix = _j.prefix;
     while (_i < _count) {
@@ -211,7 +254,6 @@ function JEI_OrderKeys(_s, _j, _deadline) {
                 if (_collect) {
                     _names[@ _i] = _doc.name;
                     _resources[@ _i] = _doc.resourceKey;
-                    _mods[@ _i] = _doc.modName;
                 }
             } else _doc = variable_struct_get(_docs, string(_items[_i]));
             var _name = _doc.pinyin;
@@ -236,6 +278,7 @@ function JEI_OrderKeys(_s, _j, _deadline) {
 function JEI_OrderDecode(_j, _deadline) {
     var _keys = _j.keys, _count = array_length(_keys), _i = _j.cursor;
     var _numeric = is_struct(_j.view), _full = _j.full;
+    var _fromRanks = _full && is_struct(_j.originOrder);
     var _items = _numeric ? _j.view.sorted : _j.source;
     var _rank = _full ? _j.rank : undefined;
     while (_i < _count) {
@@ -245,7 +288,7 @@ function JEI_OrderDecode(_j, _deadline) {
         } else {
             for (; _i < _end; _i++) {
                 var _key = _keys[_i];
-                var _source = string_ord_at(_key, string_length(_key)) - 57344;
+                var _source = _fromRanks ? _key mod _count : string_ord_at(_key, string_length(_key)) - 57344;
                 if (_full) _rank[@ _source] = _i;
                 _keys[@ _i] = _items[_source];
             }

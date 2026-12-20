@@ -25,7 +25,7 @@ function JEI_GridItem(_s, _l, _x, _y) {
 
 function JEI_MaterialItem(_s, _l, _x, _y) {
     if (!_s.detailOpen) return -1;
-    var _slots = array_concat(_l.materialSlots, _l.cubeSlots);
+    var _slots = array_length(_l.cubeSlots) > 0 ? _l.cubeSlots : _l.materialSlots;
     for (var _i = 0; _i < array_length(_slots); _i++) if (JEI_Hit(_slots[_i].rect, _x, _y)) return _slots[_i].id;
     if (JEI_Hit(_l.outputSlot, _x, _y)) return _l.outputItem;
     return -1;
@@ -145,6 +145,7 @@ function JEI_PageIndex(_page, _delta, _pages) {
 }
 
 function JEI_ChangeDetailPage(_s, _l, _delta) {
+    _s.paintLayout = undefined;
     _s.cookingFillNotice = "";
     if (_l.variants == 0) {
         JEI_ScrollSources(_s, _l, _delta * _l.sourceRowLimit);
@@ -156,10 +157,12 @@ function JEI_ChangeDetailPage(_s, _l, _delta) {
 }
 
 function JEI_ScrollSources(_s, _l, _delta) {
+    _s.paintLayout = undefined;
     _s.sourceOffset = clamp(_s.sourceOffset + _delta, 0, _l.sourceMaxOffset);
 }
 
 function JEI_Frame(_s, _input, _gw, _gh, _l = undefined) {
+    _s.paintLayout = undefined;
     var _action = {capture: false, search: false, give: -1, amount: 0, transfer: false, ingredientPicked: false};
     if (!_s.open) return _action;
     if (is_undefined(_l)) _l = JEI_Layout(_s, _gw, _gh);
@@ -231,7 +234,7 @@ function JEI_Frame(_s, _input, _gw, _gh, _l = undefined) {
         if (JEI_Hit(_l.toggle, _input.x, _input.y)) JEI_ToolbarAction(_s, _input);
         else if (_insideContent && JEI_Hit(_l.category, _input.x, _input.y) && _l.variants > 0) {
             var _r = JEI_ViewRecipes(_s)[_s.variant];
-            JEI_Select(_s, _s.selected, "category", JEI_CategoryKey(_r));
+            JEI_Select(_s, _s.selected, "category", JEI_CategoryKey(_r), JEI_StationItem(_r));
         } else if (_headerPaging && JEI_Hit(_l.recipePrevious, _input.x, _input.y)) JEI_ChangeDetailPage(_s, _l, -1);
         else if (_headerPaging && JEI_Hit(_l.recipeNext, _input.x, _input.y)) JEI_ChangeDetailPage(_s, _l, 1);
         else if (_insideContent && _l.detailPages > 1 && JEI_Hit(_l.materialPrevious, _input.x, _input.y)) _s.detailPage = JEI_PageIndex(_s.detailPage, -1, _l.detailPages);

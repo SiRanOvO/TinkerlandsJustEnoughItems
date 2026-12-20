@@ -4,12 +4,26 @@ function JEI_SearchIndexStart(_s) {
     _s.displayDirty = false;
     _s.searchBlobs = {name:[], modName:[], tooltip:[], tags:[], category:[], nativeId:[], resourceKey:[]};
     _s.searchRows = []; _s.normalItems = [];
+    _s.origins = {runs:[], count:0, name:undefined, origin:undefined};
     _s.queryCache = {}; _s.queryCacheKeys = []; _s.searchJob = undefined;
     _s.nameScan = -1; _s.namePack = -1; _s.nameDirty = false;
     _s.nextNameScan = 0;
 }
 
+// Ranges follow the public order. The same few records serve @ searches
+// and the mod sort, including before the idle name sort has been prepared.
+function JEI_IndexOrigin(_s, _doc) {
+    if (_doc.hidden) return;
+    var _r = _s.origins;
+    if (_r.name != _doc.modName || _r.origin != _doc.origin) {
+        _r.name = _doc.modName; _r.origin = _doc.origin;
+        array_push(_r.runs, {start:_r.count, name:_r.name, origin:_r.origin});
+    }
+    _r.count++;
+}
+
 function JEI_SearchIndexAdd(_s, _doc, _nativeAt) {
+    JEI_IndexOrigin(_s,_doc);
     var _context = _s.searchMetadataContext;
     var _end;
     if (_nativeAt >= 0) {
@@ -25,6 +39,10 @@ function JEI_SearchIndexAdd(_s, _doc, _nativeAt) {
         _end = array_length(_s.searchRows);
     }
     if (_end mod 32 != 0 && _end != array_length(_s.items)) return;
+    JEI_PackSearchRows(_s, _context, _end, _nativeAt >= 0);
+}
+
+function JEI_PackSearchRows(_s, _context, _end, _preallocated) {
     var _block = (_end - 1) div 32;
     var _start = _block * 32;
     var _parts = _context.packParts;
@@ -40,7 +58,7 @@ function JEI_SearchIndexAdd(_s, _doc, _nativeAt) {
         }
         var _blocks = variable_struct_get(_s.searchBlobs, _field);
         var _packed = string_concat_ext(_parts, 0, 2 * (_end - _start));
-        if (_nativeAt >= 0) _blocks[@ _block] = _packed;
+        if (_preallocated) _blocks[@ _block] = _packed;
         else { array_push(_blocks, _packed); variable_struct_set(_s.searchBlobs, _field, _blocks); }
     }
 }
@@ -65,6 +83,37 @@ function JEI_CommitSearch(_s, _items) {
     }
 }
 
+// Only a stricter substring on the same field is a subset. Numeric IDs,
+// exclusion, union and input that changes search mode keep the full plan.
+function JEI_RefineSearch(_s, _branches) {
+    if (array_length(_branches) != 1 || array_length(_branches[0]) != 1 ||
+        _s.filterDeveloper != _s.developer || is_undefined(_s.filterQuery) || _s.filterQuery == "" ||
+        array_length(_s.externalFiltered) > array_length(_s.searchBlobs.name)) return false;
+    var _term = _branches[0][0];
+    if (_term.negative || _term.field == "nativeId") return false;
+    var _prior = JEI_ParseSearch(_s.filterQuery, _s.developer);
+    if (array_length(_prior) != 1 || array_length(_prior[0]) != 1) return false;
+    var _old = _prior[0][0];
+    if (_old.negative || _old.field != _term.field || !string_pos(_old.value, _term.value)) return false;
+    _s.searchJob = {query:_s.search, developer:_s.developer, refine:_s.externalFiltered,
+        term:_term, cursor:0, items:[], exclusions:false, dense:false};
+    return true;
+}
+
+function JEI_RefineTick(_s, _job, _deadline) {
+    var _from = _job.refine, _items = _job.items, _docs = _s.searchDocs;
+    var _count = array_length(_from), _at = _job.cursor, _term = _job.term;
+    while (_at < _count) {
+        var _end = min(_count, _at + 12);
+        for (; _at < _end; _at++) {
+            var _id = _from[_at];
+            if (JEI_SearchTermMatches(variable_struct_get(_docs,string(_id)), _term)) array_push(_items, _id);
+        }
+        if (get_timer() >= _deadline && _at < _count) { _job.cursor = _at; _job.items = _items; return; }
+    }
+    JEI_PublishSearch(_s,_job.query,_items,_deadline);
+}
+
 function JEI_RequestSearch(_s, _synchronous = false) {
     if (is_struct(_s.searchJob) && _s.searchJob.query == _s.search && _s.searchJob.developer == _s.developer) return;
     _s.searchJob = undefined;
@@ -87,6 +136,7 @@ function JEI_RequestSearch(_s, _synchronous = false) {
     if (array_length(_branches) == 0) { JEI_PublishSearch(_s, _s.search, _s.developer ? _s.items : _s.normalItems, _deadline); return; }
     var _union = array_length(_branches) > 1;
     if (!JEI_ExclusionIndexUpdating(_s)) {
+        if (JEI_RefineSearch(_s, _branches)) return;
         var _dense = _branches[0][0].negative ? undefined : JEI_PlanDenseSearch(_s, _branches);
         if (is_struct(_dense)) { _s.searchJob = _dense; return; }
         for (var _i = 0; _i < array_length(_branches); _i++) {
@@ -105,6 +155,22 @@ function JEI_ColumnSearchTick(_s, _job, _deadline) {
     var _values = _job.column, _ids = _s.normalItems, _count = array_length(_ids);
     var _needle = _job.needle, _other = _job.other, _third = _job.third;
     var _at = _job.cursor, _items = _job.items, _negative = _job.negative;
+    if (_job.field == "modName") {
+        // Adjacent rows often belong to the same mod. Copy whole matching
+        // spans of the public order without examining the per-item text.
+        var _runs = array_length(_values);
+        while (_at < _runs) {
+            var _run = _values[_at++], _value = _run.name;
+            if ((string_pos(_needle,_value)>0 || (_other!="" && string_pos(_other,_value)>0) ||
+                (_third!="" && string_pos(_third,_value)>0)) != _negative) {
+                var _end = _at < _runs ? _values[_at].start : _count;
+                array_copy(_items,array_length(_items),_ids,_run.start,_end-_run.start);
+            }
+            if (_at < _runs && get_timer() >= _deadline) { _job.cursor=_at; _job.items=_items; return; }
+        }
+        JEI_PublishSearch(_s,_job.query,_items,_deadline);
+        return;
+    }
     while (_at < _count) {
         var _end = min(_count, _at + 24);
         if (_other == "") {
@@ -162,6 +228,7 @@ function JEI_SearchTick(_s, _budget) {
     // Reserve headroom for the last batch and the native sort.
     var _deadline = get_timer() + (_budget == 2200 ? 2000 : _budget);
     if (variable_struct_exists(_job, "ordering")) { JEI_DisplayTick(_s, _job, _deadline); return; }
+    if (variable_struct_exists(_job,"refine")) { JEI_RefineTick(_s,_job,_deadline); return; }
     if ((_job.exclusions || _job.dense) && JEI_ExclusionIndexUpdating(_s)) {
         // A late translation can change a document before its packed block is ready.
         _s.searchJob = undefined;

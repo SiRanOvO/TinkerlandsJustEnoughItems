@@ -159,7 +159,12 @@ function JEI_Draw(_s, _gw = -1, _gh = -1) {
     if (!_s.open) return;
     if (_gw < 0) _gw = display_get_gui_width();
     if (_gh < 0) _gh = display_get_gui_height();
-    var _l = JEI_Layout(_s, _gw, _gh);
+    var _l = _s.paintLayout;
+    _s.paintLayout = undefined;
+    if (!is_struct(_l) || _l.gw != _gw || _l.gh != _gh || _l.detailOpen != _s.detailOpen ||
+        _l.configOpen != _s.configOpen || _l.revision != _s.catalogDrawRevision ||
+        (_l.variants > 0 && _l.ingredientTick != floor(get_timer() / 1500000)) ||
+        !is_undefined(JEI_CookingController())) _l = JEI_Layout(_s, _gw, _gh);
     JEI_StorageMaterialPreview(_s, _l);
     if (_l.variants > 0) _s.ingredientPaint = {recipe: _l.recipe, tick: _l.ingredientTick};
     var _cream = make_color_rgb(255, 235, 205); var _muted = make_color_rgb(214, 184, 157);

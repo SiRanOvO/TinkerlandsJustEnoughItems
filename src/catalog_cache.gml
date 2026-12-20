@@ -18,7 +18,7 @@ function JEI_CacheSignature(_kind) {
     file_text_close(_file);
     return string_pos("JEI-CATALOG-4:", _line) == 1 ? string_copy(_line, 15, 32) : "";
 }
-function JEI_CacheHashStart(_j) {
+function JEI_CacheHashStart(_j, _tablesOnly = undefined) {
     var _tables = ["ITEM","RECIPE","COOK","CRAFT_TABLE","ITEM_TYPE","ITEM_POOL","MOB","NPC","QUEST","CONTRACT",
         "BIOME","LOOT","FISH","INTERACTABLE","BLOCK","TOP","ROOF","UPGRADE","WORLDGEN","CUBE","ISLAND","TILE"];
     var _globals = [];
@@ -30,8 +30,9 @@ function JEI_CacheHashStart(_j) {
     var _sets = JEI_API().staticRecipes;
     // A static extension changes both the recipe links and which items are visible.
     // Include its entire ordered data before looking up the disk or packaged index.
-    if (array_length(_sets) > 0) _seed += ":static-v1:" + json_stringify(_sets);
-    _j.hashJob = {globals:_globals, table:0, at:0, keys:[], hashes:[], hash:md5_string_utf8(_seed), data:undefined};
+    if (is_undefined(_tablesOnly) && array_length(_sets) > 0) _seed += ":static-v1:" + json_stringify(_sets);
+    _j.hashJob = {globals:_globals, table:0, at:0, keys:[], hashes:[], hash:md5_string_utf8(_seed), data:undefined,
+        fixedTables:_tablesOnly};
 }
 function JEI_CacheHashStep(_j) {
     var _h = _j.hashJob;
@@ -45,6 +46,8 @@ function JEI_CacheHashStep(_j) {
             _h.hash = md5_string_utf8(_h.hash + ":native-ingredient-keys-v1");
         }
         _h.data = variable_global_exists(_name) ? variable_global_get(_name) : undefined;
+        if (is_struct(_h.fixedTables) && variable_struct_exists(_h.fixedTables, _name))
+            _h.data = variable_struct_get(_h.fixedTables, _name);
         _h.keys = is_struct(_h.data) ? variable_struct_get_names(_h.data) : [];
         _h.hash = md5_string_utf8(_h.hash + _name);
     }
@@ -123,13 +126,20 @@ function JEI_CacheLinks(_rows, _indices) {
     return _indices;
 }
 function JEI_CacheValue(_w, _key) {
-    if (_key == "meta") return {hiddenCount:_w.hiddenCount,cubeCount:_w.cubeCount,cubeSkipped:_w.cubeSkipped};
+    if (_key == "meta") {
+        var _meta={hiddenCount:_w.hiddenCount,cubeCount:_w.cubeCount,cubeSkipped:_w.cubeSkipped};
+        if (variable_struct_exists(_w,"searchBase")) _meta.searchBase=_w.searchBase;
+        return _meta;
+    }
     if (_key == "itemKeys") return _w.keyCache.keys;
     if (string_pos("blob_", _key) == 1) return variable_struct_get(_w.searchBlobs, string_delete(_key,1,5));
     return variable_struct_get(_w, _key);
 }
 function JEI_CacheSet(_w, _key, _value) {
-    if (_key == "meta") { _w.hiddenCount = _value.hiddenCount; _w.cubeCount = _value.cubeCount; _w.cubeSkipped = _value.cubeSkipped; }
+    if (_key == "meta") {
+        _w.hiddenCount = _value.hiddenCount; _w.cubeCount = _value.cubeCount; _w.cubeSkipped = _value.cubeSkipped;
+        _w.searchBase = variable_struct_get(_value,"searchBase");
+    }
     else if (_key == "itemKeys") _w.keyCache.keys = _value;
     else if (string_pos("blob_", _key) == 1) variable_struct_set(_w.searchBlobs, string_delete(_key,1,5), _value);
     else variable_struct_set(_w, _key, _value);
@@ -140,7 +150,7 @@ function JEI_CacheReadBegin(_kind, _signature) {
     var _header = file_text_read_string(_f); file_text_readln(_f);
     var _shared = _kind == "sources" && _header == "JEI-SOURCES-1:" + _signature;
     if (!_shared && _header != "JEI-CATALOG-4:" + _signature) { file_text_close(_f); return undefined; }
-    return {file:_f,fields:JEI_CacheFields(_kind),field:0,at:0,hash:_signature,done:false,failed:false,
+    return {file:_f,fields:JEI_CacheFields(_kind),field:0,at:0,hash:_signature,done:false,failed:false,searchOnly:false,
         sharedSources:_shared,sourceRows:[]};
 }
 function JEI_CacheReadStep(_w, _io) {
@@ -160,18 +170,27 @@ function JEI_CacheReadStep(_w, _io) {
                     var _packet = json_parse(_json); var _field = _io.fields[_io.field];
                     _valid = is_array(_packet) && array_length(_packet) == 3 && _packet[0] == _io.field;
                     if (_valid) {
-                        var _data = _packet[2]; var _value = JEI_CacheValue(_w, _field[0]);
+                        var _data = _packet[2];
+                        // The preceding snapshot's recipe links refer to old row numbers.
+                        // Check every packet, but never bind these to the new database.
+                        var _skip = _io.searchOnly && _field[0]!="meta" && _field[0]!="searchRows" && string_pos("blob_",_field[0])!=1;
+                        var _value = _skip ? undefined : JEI_CacheValue(_w, _field[0]);
                         if (_io.sharedSources) {
                             if (!is_array(_data) || array_length(_data) != 2 || !is_array(_data[0])) throw "Invalid source packet";
                             var _newRows = _data[0];
                             array_copy(_io.sourceRows, array_length(_io.sourceRows), _newRows, 0, array_length(_newRows));
                             _data = _data[1];
                         }
-                        if (_field[1] == 1 && is_array(_data)) {
+                        if (_skip) {
+                            _valid = _field[1]==1 ? is_array(_data) : is_struct(_data);
+                        } else if (_field[1] == 1 && is_array(_data)) {
                             if (_io.at == 0) _value = [];
                             array_copy(_value, array_length(_value), _data, 0, array_length(_data));
-                            if (_field[0] == "searchRows") {
-                                for (var _i = 0; _i < array_length(_data); _i++) variable_struct_set(_w.searchDocs, string(_data[_i].id), _data[_i]);
+                            if (!_io.searchOnly && _field[0] == "searchRows") {
+                                for (var _i = 0; _i < array_length(_data); _i++) {
+                                    variable_struct_set(_w.searchDocs, string(_data[_i].id), _data[_i]);
+                                    JEI_IndexOrigin(_w,_data[_i]);
+                                }
                             }
                         } else if (_field[1] == 2 && is_struct(_data)) {
                             if (_io.at == 0) _value = {};
@@ -186,8 +205,9 @@ function JEI_CacheReadStep(_w, _io) {
                         } else if (_field[1] == 0 && is_struct(_data)) _value = _data;
                         else _valid = false;
                         if (_valid) {
-                            JEI_CacheSet(_w,_field[0],_value); _io.at += 1;
-                            if (_packet[1] && _field[0] == "allRecipes") JEI_RestoreCubeIds(_w);
+                            if (!_skip) JEI_CacheSet(_w,_field[0],_value);
+                            _io.at += 1;
+                            if (!_skip && _packet[1] && _field[0] == "allRecipes") JEI_RestoreCubeIds(_w);
                             _io.hash = md5_string_utf8(_io.hash + _checksum);
                             if (_packet[1]) { _io.field += 1; _io.at = 0; }
                         }
@@ -199,78 +219,66 @@ function JEI_CacheReadStep(_w, _io) {
     if (!_valid) { _io.failed = true; _io.done = true; }
     if (_io.done) { file_text_close(_io.file); _io.file = -1; }
 }
-function JEI_CacheWriteBegin(_kind, _signature) {
-    var _path = JEI_CachePath(_kind); var _f = file_text_open_write(_path + ".tmp");
-    if (_f < 0) return undefined;
-    var _prefix = _kind == "sources" ? "JEI-SOURCES-1:" : "JEI-CATALOG-4:";
-    file_text_write_string(_f,_prefix + _signature); file_text_writeln(_f);
-    return {file:_f,path:_path,fields:JEI_CacheFields(_kind),field:0,at:0,keys:[],ordinals:{},sourceCount:0,hash:_signature,done:false};
-}
-function JEI_CacheWriteStep(_w, _io) {
-    if (_io.done) return;
-    try {
-        if (_io.field >= array_length(_io.fields)) {
-            file_text_write_string(_io.file,"END:" + _io.hash); file_text_writeln(_io.file);
-            file_text_close(_io.file); _io.file = -1;
-            if (file_exists(_io.path)) file_delete(_io.path);
-            file_rename(_io.path + ".tmp", _io.path); _io.done = true; return;
-        }
-        var _field = _io.fields[_io.field]; var _value = JEI_CacheValue(_w,_field[0]);
-        if (_io.at == 0 && _field[1] == 2) _io.keys = variable_struct_get_names(_value);
-        var _length = _field[1] == 1 ? array_length(_value) : (_field[1] == 2 ? array_length(_io.keys) : 1);
-        var _end = min(_length, _io.at + _field[2]); var _data = _value;
-        if (_field[1] == 1) { _data = []; array_copy(_data,0,_value,_io.at,_end - _io.at); }
-        if (_field[0] == "allRecipes") {
-            for (var _i = _io.at; _i < _end; _i++) {
-                var _key = JEI_CacheRecipeKey(_value[_i]);
-                if (variable_struct_exists(_io.ordinals, _key)) throw "Duplicate cached recipe identity";
-                variable_struct_set(_io.ordinals, _key, _i);
-            }
-        }
-        if (_field[1] == 2) {
-            _data = {};
-            var _recipeLinks = _field[0] == "byItem" || _field[0] == "byUses";
-            var _sourceLinks = _field[0] == "acquisitions";
-            var _newRows = [];
-            for (var _i = _io.at; _i < _end; _i++) {
-                var _key = _io.keys[_i];
-                var _entry = variable_struct_get(_value, _key);
-                if (_recipeLinks) {
-                    var _ids = array_create(array_length(_entry));
-                    for (var _r = 0; _r < array_length(_entry); _r++)
-                        _ids[@ _r] = variable_struct_get(_io.ordinals, JEI_CacheRecipeKey(_entry[_r]));
-                    _entry = _ids;
-                } else if (_sourceLinks) {
-                    var _ids = array_create(array_length(_entry));
-                    for (var _r = 0; _r < array_length(_entry); _r++) {
-                        // Use every stored field, including probability and native visual identity.
-                        var _record = _entry[_r];
-                        var _identity = json_stringify(_record);
-                        var _ordinal = variable_struct_get(_io.ordinals, _identity);
-                        if (is_undefined(_ordinal)) {
-                            _ordinal = _io.sourceCount;
-                            _io.sourceCount += 1;
-                            variable_struct_set(_io.ordinals, _identity, _ordinal);
-                            array_push(_newRows, _record);
-                        }
-                        _ids[@ _r] = _ordinal;
-                    }
-                    _entry = _ids;
-                }
-                variable_struct_set(_data,_key,_entry);
-            }
-            if (_field[0] == "byUses" && _end >= _length) _io.ordinals = undefined;
-            if (_sourceLinks) _data = [_newRows, _data];
-        }
-        var _json = json_stringify([_io.field,_end >= _length,_data]); var _checksum = md5_string_utf8(_json);
-        file_text_write_string(_io.file,_checksum + ":" + _json); file_text_writeln(_io.file);
-        _io.hash = md5_string_utf8(_io.hash + _checksum); _io.at = _end;
-        if (_end >= _length) { _io.field += 1; _io.at = 0; }
-    } catch (_e) { if (_io.file >= 0) file_text_close(_io.file); _io.file = -1; _io.done = true; }
-}
 function JEI_CancelCatalog(_s) {
     var _j = _s.catalogJob; if (!is_struct(_j)) return;
     if (is_struct(_j.reader) && _j.reader.file >= 0) file_text_close(_j.reader.file);
     if (is_struct(_j.writer) && _j.writer.file >= 0) file_text_close(_j.writer.file);
     _s.catalogJob = undefined;
+}
+
+// The disk cache is a complete snapshot of the previous installation.
+// Only take whole, still-aligned search blocks from the verified stock
+// prefix. Nothing from the former recipe or item indexes is published.
+function JEI_StartSearchReuse(_j,_firstItem) {
+    var _previous=JEI_CacheSignature("core");
+    if (_previous=="") return;
+    _j.reader=JEI_CacheReadBegin("core",_previous);
+    if (!is_struct(_j.reader)) return;
+    _j.reader.searchOnly=true;
+    _j.previous={hiddenCount:0,cubeCount:0,cubeSkipped:0,searchRows:[],searchBlobs:{},searchBase:undefined};
+    _j.firstModItem=_firstItem;
+    _j.stage=-5;
+}
+
+function JEI_ReadSearchReuse(_j) {
+    var _io=_j.reader;
+    JEI_CacheReadStep(_j.previous,_io);
+    if (_io.failed || _j.previous.searchBase!=_j.work.searchBase) {
+        if (!_io.done) file_text_close(_io.file);
+        _j.previous=undefined;
+    } else if (!_io.done) return;
+    _j.reader=undefined;
+    _j.stage=9;
+}
+
+function JEI_UseSearchBlock(_j,_start) {
+    var _w=_j.work, _old=_j.previous, _end=_start+32;
+    if (_end>array_length(_w.items) || _end>array_length(_old.searchRows) || _w.items[_end-1]>=_j.firstModItem) {
+        _j.previous=undefined;
+        return false;
+    }
+    var _context=_w.searchMetadataContext;
+    for (var _i=_start; _i<_end; _i++) {
+        var _doc=_old.searchRows[_i], _id=_w.items[_i], _row=_j.items[_id];
+        if (_doc.id!=_id || _doc.hidden!=JEI_DevelopmentItem(_w,_id) || _doc.rawName!=_row[2] ||
+            _doc.internalKey!=_row[1] || _doc.pinyinEnabled!=_w.pinyinEnabled) return false;
+    }
+    var _block=_start div 32, _fields=_context.packFields;
+    for (var _i=0; _i<array_length(_fields); _i++) {
+        var _field=_fields[_i];
+        var _blobs=variable_struct_get(_w.searchBlobs,_field);
+        _blobs[@ _block]=variable_struct_get(_old.searchBlobs,_field)[_block];
+    }
+    for (var _i=_start; _i<_end; _i++) {
+        var _doc=_old.searchRows[_i];
+        _w.searchRows[@ _i]=_doc;
+        JEI_IndexOrigin(_w,_doc);
+        variable_struct_set(_w.searchDocs,string(_doc.id),_doc);
+        if (!_doc.hidden) {
+            _w.normalItems[@ _context.visibleAt]=_doc.id;
+            _context.visibleAt++;
+        }
+    }
+    _j.reusedSearchBlocks++;
+    return true;
 }

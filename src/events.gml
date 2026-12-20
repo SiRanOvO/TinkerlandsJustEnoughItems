@@ -27,6 +27,7 @@ function JEI_OtherModalOpen(_allowCooking = false) {
 
 function JEI_Update() {
     var _s = JEI_State();
+    _s.paintLayout = undefined;
     _s.nativeSlotShortcut = "";
     if (!variable_global_exists("__JEI_StorageDrawRegistered")) {
         variable_global_set("__JEI_StorageDrawRegistered", true);
@@ -115,7 +116,15 @@ function JEI_Update() {
         _s.frameCapture = true;
     }
     if (_storageRelease) _s.frameCapture = true;
+    var _held = _s.ingredientHold;
     JEI_UpdatePointer(_s, _input, _gw, _gh, _l);
+    // Share geometry only with this frame's draw. Controller changes, drag,
+    // wheel and selection gestures may all change the frame after hit-testing.
+    if (_s.open && !_cooking && !variable_global_exists("__TinkerlandsStorageAPI") &&
+        !_input.leftPressed && !_input.rightPressed && !_input.leftDown && _input.wheel == 0 &&
+        _s.ingredientHold == _held && !_layoutMayChange) {
+        _s.paintLayout = _l;
+    }
     if (_storagePopup || JEI_StoragePopupOnTop(_s) || JEI_CookingPopupOnTop(_s)) {
         // Keep raw mouse presses/releases inside the modal as well as native menu input.
         if (_input.leftPressed) _s.storageClick = _input.leftDown;

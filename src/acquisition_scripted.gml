@@ -244,6 +244,6 @@ function JEI_AcquisitionEntries(_s) {
         array_push(_entries, {kind:_kind, expanded:_expanded});
         if (_expanded) for (var _j = 0; _j < array_length(_bucket); _j++) array_push(_entries, {source:_bucket[_j]});
     }
-    _s.sourceEntries = {item:_s.selected, entries:_entries};
+    _s.sourceEntries = {item:_s.selected, entries:_entries, totalRows:array_length(_kinds) + array_length(_sources)};
     return _entries;
 }
