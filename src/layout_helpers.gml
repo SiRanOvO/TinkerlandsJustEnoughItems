@@ -4,6 +4,17 @@ function JEI_PanelInk() { return make_color_rgb(252, 240, 224); }
 function JEI_ClampColumns(_count) { return clamp(floor(_count), 4, 12); }
 function JEI_SidebarWidth(_z, _cols) { return (44 + 48 * _cols) * _z; }
 
+// Keep text and its controls together as the GUI shrinks. At most 1.6x
+// leaves room for all 12 columns and the tallest recipe under the pause bar.
+function JEI_PanelScale(_z) { return max(_z, min(0.9, 1.6 * _z)); }
+
+// At 1.25 the game's 48-unit Fusion advance maps to its native 12-pixel
+// Chinese glyph grid. Use that grid for small body text before measuring it.
+function JEI_ReadingScale(_size) {
+    if (_size >= 1.5) return _size;
+    return JEI_Locale() == 1 ? 1.25 : max(_size, 1.15);
+}
+
 function JEI_CatalogOverlaps(_rect, _areas) {
     for (var _i = 0; _i < array_length(_areas); _i++) {
         var _a = _areas[_i];
@@ -68,7 +79,7 @@ function JEI_ApplyCatalogExclusions(_s, _l) {
     var _key = string([_l.gw, _l.gh, _l.cols, _l.grid, _l.exclusions]);
     var _cache = _s.catalogExclusionLayout;
     if (!is_struct(_cache) || _cache.key != _key) {
-        var _z = _l.z;
+        var _z = _l.catalogScale;
         var _pagerY = _l.previous[1];
         var _footerY = _l.search[1];
         var _top = _l.grid[1];
@@ -108,14 +119,14 @@ function JEI_ApplyCatalogExclusions(_s, _l) {
     if (_l.showCatalogPager) {
         var _span = _cache.pagerSpan;
         _l.catalogPageX = (_span[0] + _span[1]) / 2;
-        _l.previous = JEI_Rect(_span[0], _cache.pagerY, 34 * _l.z, 30 * _l.z);
-        _l.next = JEI_Rect(_span[1] - 34 * _l.z, _cache.pagerY, 34 * _l.z, 30 * _l.z);
+        _l.previous = JEI_Rect(_span[0], _cache.pagerY, 34 * _l.catalogScale, 30 * _l.catalogScale);
+        _l.next = JEI_Rect(_span[1] - 34 * _l.catalogScale, _cache.pagerY, 34 * _l.catalogScale, 30 * _l.catalogScale);
     } else {
         _l.previous = [0,0,0,0];
         _l.next = [0,0,0,0];
     }
-    _l.search = _cache.footer ? JEI_Rect(_l.search[0], _cache.footerY, _l.search[2] - _l.search[0], 46 * _l.z) : [0,0,0,0];
-    _l.toggle = _cache.footer ? JEI_Rect(_l.toggle[0], _cache.footerY, 40 * _l.z, 46 * _l.z) : [0,0,0,0];
+    _l.search = _cache.footer ? JEI_Rect(_l.search[0], _cache.footerY, _l.search[2] - _l.search[0], 46 * _l.catalogScale) : [0,0,0,0];
+    _l.toggle = _cache.footer ? JEI_Rect(_l.toggle[0], _cache.footerY, 40 * _l.catalogScale, 46 * _l.catalogScale) : [0,0,0,0];
 }
 
 function JEI_LayoutSourceRows(_l, _entries, _px, _y, _offset, _limit) {
@@ -179,7 +190,8 @@ function JEI_ConfigGeometry(_tab, _x, _y, _z, _scroll) {
     var _l = {tab:_tab, x:_x, y:_y, z:_z};
     _l.tabs = [JEI_Rect(_x + 28 * _z, _y + 89 * _z, 294 * _z, 38 * _z),
         JEI_Rect(_x + 328 * _z, _y + 89 * _z, 294 * _z, 38 * _z)];
-    var _bodyTop = 142; var _bodyBottom = 462;
+    // Only the shortcuts tab needs space below the list for binding feedback.
+    var _bodyTop = 142; var _bodyBottom = _tab == 0 ? 486 : 462;
     _l.configViewport = [_x + 28 * _z, _y + _bodyTop * _z, _x + 609 * _z, _y + _bodyBottom * _z];
     var _sections = JEI_SettingsSections(_tab);
     var _content = 4;
@@ -233,13 +245,13 @@ function JEI_ConfigGeometry(_tab, _x, _y, _z, _scroll) {
 
 function JEI_DetailTagLayout(_s, _z) {
     var _doc = variable_struct_get(_s.searchDocs, string(_s.selected));
-    var _scale = 1.85 * _z * _s.settings.font;
+    var _scale = JEI_ReadingScale(1.85 * _z * _s.settings.font);
     var _language = JEI_Locale();
     if (!is_struct(_doc) || _doc.hidden && !_s.developer ||
         !_s.editCatalog && _s.settings.hiddenCount > 0 && JEI_UserHidden(_s, _s.selected)) return {lines:[]};
     var _cached = _s.detailTagLayout;
-    if (is_struct(_cached) && _cached.doc == _doc && _cached.scale == _scale && _cached.language == _language) return _cached;
-    var _layout = {doc:_doc, scale:_scale, language:_language, lines:[]};
+    if (is_struct(_cached) && _cached.doc == _doc && _cached.scale == _scale && _cached.z == _z && _cached.language == _language) return _cached;
+    var _layout = {doc:_doc, scale:_scale, z:_z, language:_language, lines:[]};
     _s.detailTagLayout = _layout;
     var _tags = {queries:[], seen:{}};
     JEI_AddTagQueries(_doc, _doc.tagLabels, _tags);
@@ -262,9 +274,9 @@ function JEI_DetailTagLayout(_s, _z) {
 function JEI_DetailDescriptionLayout(_s, _z) {
     var _doc = variable_struct_get(_s.searchDocs, string(_s.selected));
     if (_s.viewMode != "recipes" || !is_struct(_doc) || _doc.description == "") return {lines:[]};
-    var _scale = 1.67 * _z * _s.settings.font;
+    var _scale = JEI_ReadingScale(1.67 * _z * _s.settings.font);
     var _layout = _s.detailDescriptionLayout;
-    if (is_struct(_layout) && _layout.doc == _doc && _layout.scale == _scale) return _layout;
+    if (is_struct(_layout) && _layout.doc == _doc && _layout.scale == _scale && _layout.z == _z) return _layout;
     var _width = 596 * _z;
     var _font = JEI_UIFont(_doc.description);
     var _lines = JEI_WrapText(_doc.description, _scale, _width, _font);
@@ -272,7 +284,7 @@ function JEI_DetailDescriptionLayout(_s, _z) {
     if (_overflow) {
         _lines = [_lines[0], JEI_FitWidth(_lines[1] + "…", _scale, _width, _font)];
     }
-    _layout = {doc:_doc, scale:_scale, font:_font, lines:_lines, overflow:_overflow};
+    _layout = {doc:_doc, scale:_scale, z:_z, font:_font, lines:_lines, overflow:_overflow};
     _s.detailDescriptionLayout = _layout;
     return _layout;
 }

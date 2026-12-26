@@ -18,8 +18,8 @@ function JEI_DrawSourceRows(_s, _l, _ink, _muted) {
         JEI_SpriteIcon(_arrow, _gr[0] + 16 * _z, _gr[1] + 24 * _z, 15 * _z);
         JEI_UILabel(_gr[0] + 33 * _z, _gr[1] + 24 * _z, JEI_Text(_group.kind), _groupScale, 4, _primary || _hover ? _ink : _muted);
     }
-    var _sourceScale = 2.1 * _z * _s.settings.font;
-    var _chanceScale = 1.7 * _z * _s.settings.font;
+    var _sourceScale = JEI_ReadingScale(2.1 * _z * _s.settings.font);
+    var _chanceScale = JEI_ReadingScale(1.7 * _z * _s.settings.font);
     for (var _i = 0; _i < array_length(_l.sourceSlots); _i++) {
         var _entry = _l.sourceSlots[_i]; var _source = _entry.source; var _sr = _entry.rect;
         JEI_SpriteIcon(_source.sprite, _sr[0] + 43 * _z, _sr[1] + 25 * _z, 34 * _z);
@@ -139,13 +139,13 @@ function JEI_DrawRecipeContent(_s, _l, _ink, _muted) {
     if (_cube) {
         var _housing = asset_get_index("sprGUIIngameCubeContainer");
         JEI_DrawTile(_housing, _l.cubeHousing);
-        for (var _i = 0; _i < array_length(_l.cubeSlots); _i++) JEI_DrawSlot(_s, _l.cubeSlots[_i], _z, _ink, true, false);
+        for (var _i = 0; _i < array_length(_l.cubeSlots); _i++) JEI_DrawSlot(_s, _l.cubeSlots[_i], _l, _ink, true, false);
         var _arrow = asset_get_index("sprGUIIngameArrowRight");
         JEI_SpriteIcon(_arrow, _l.arrowX, _l.flowY, 34 * _z);
     } else {
         for (var _i = 0; _i < array_length(_l.materialSlots); _i++) {
             var _slot = _l.materialSlots[_i];
-            JEI_DrawSlot(_s, _slot, _z, _ink);
+            JEI_DrawSlot(_s, _slot, _l, _ink);
             if (!_l.storageSelect) continue;
             var _stock = _slot.stockInfo;
             if (is_undefined(_stock) || _stock.recursive > 0 || _stock.assigned >= _stock.needed) continue;
@@ -160,7 +160,7 @@ function JEI_DrawRecipeContent(_s, _l, _ink, _muted) {
         var _arrow = asset_get_index("sprGUIIngameArrowRight");
         JEI_SpriteIcon(_arrow, _l.arrowX, _l.flowY, 26 * _z);
     }
-    JEI_DrawSlot(_s, {rect: _l.outputSlot, id: _l.outputItem, amount: _l.outputAmount}, _z, _ink, false, !_cube);
+    JEI_DrawSlot(_s, {rect: _l.outputSlot, id: _l.outputItem, amount: _l.outputAmount}, _l, _ink, false, !_cube);
     if (_cube && _l.outputAmount > 1) JEI_PanelLabel(_l.outputSlot[2] - 5 * _z, _l.outputSlot[3] - 11 * _z, string(_l.outputAmount), 1.85 * _z, 6, _ink);
     if (_l.detailPages > 1) {
         JEI_Arrow(_l.materialPrevious, -1, true, _s, _z);
@@ -177,21 +177,26 @@ function JEI_ConfigRow(_s, _r, _z, _name, _value, _note = "", _valueWidth = 112)
     var _mid = (_r[1] + _r[3]) / 2;
     var _hover = JEI_Hit(_r, _s.pointerX, _s.pointerY);
     if (_hover) JEI_Fill(_r, make_color_rgb(113, 93, 136), 0.25);
-    var _button = JEI_Rect(_r[2] - (_valueWidth + 3) * _z, _mid - 14 * _z, _valueWidth * _z, 28 * _z);
+    // At 640 x 360 the full warning needs the space under the toggle.
+    var _stack = _note != "" && _z < 0.65;
+    var _nameY = _mid - (_note == "" ? 0 : (_stack ? 12 : 9) * _z);
+    var _valueY = _stack ? _nameY : _mid;
+    var _button = JEI_Rect(_r[2] - (_valueWidth + 3) * _z, _valueY - 14 * _z, _valueWidth * _z, 28 * _z);
     JEI_Fill(_button, _hover ? make_color_rgb(63, 49, 78) : make_color_rgb(42, 34, 59));
     var _left = _r[0] + 8 * _z;
     var _room = _button[0] - _left - 16 * _z;
     var _nameFont = JEI_UIFont(_name);
-    var _nameScale = min(1.92 * _typeZ, _room / max(1, JEI_TextWidth(_name, 1, _nameFont)));
-    JEI_PanelLabel(_left, _mid - (_note == "" ? 0 : 9 * _z), _name, _nameScale, 4, _ink, _nameFont);
+    var _nameScale = min(JEI_ReadingScale(1.92 * _typeZ), _room / max(1, JEI_TextWidth(_name, 1, _nameFont)));
+    JEI_PanelLabel(_left, _nameY, _name, _nameScale, 4, _ink, _nameFont);
     if (_note != "") {
         var _noteFont = JEI_UIFont(_note);
-        var _noteScale = min(1.5 * _typeZ, _room / max(1, JEI_TextWidth(_note, 1, _noteFont)));
-        JEI_PanelLabel(_left, _mid + 13 * _z, _note, _noteScale, 4, make_color_rgb(211, 199, 226), _noteFont);
+        var _noteRoom = _stack ? _r[2] - _left - 8 * _z : _room;
+        var _noteScale = min(JEI_ReadingScale(1.5 * _typeZ), _noteRoom / max(1, JEI_TextWidth(_note, 1, _noteFont)));
+        JEI_PanelLabel(_left, _mid + (_stack ? 14 : 13) * _z, _note, _noteScale, 4, make_color_rgb(211, 199, 226), _noteFont);
     }
     var _valueFont = JEI_UIFont(_value);
-    var _scale = min(1.63 * _typeZ, (_valueWidth - 14) * _z / max(1, JEI_TextWidth(_value, 1, _valueFont)));
-    JEI_PanelLabel((_button[0] + _button[2]) / 2, _mid, _value, _scale, 5, _ink, _valueFont);
+    var _scale = min(JEI_ReadingScale(1.63 * _typeZ), (_valueWidth - 14) * _z / max(1, JEI_TextWidth(_value, 1, _valueFont)));
+    JEI_PanelLabel((_button[0] + _button[2]) / 2, _valueY, _value, _scale, 5, _ink, _valueFont);
 }
 
 function JEI_DrawConfig(_s, _l, _ink) {
@@ -208,7 +213,7 @@ function JEI_DrawConfig(_s, _l, _ink) {
             (_hover ? make_color_rgb(57, 44, 72) : make_color_rgb(43, 35, 58)));
         if (_active) JEI_Fill(JEI_Rect(_tab[0], _tab[3] - 2 * _z, _tab[2] - _tab[0], 2 * _z),
             make_color_rgb(215, 184, 142));
-        JEI_UILabel((_tab[0] + _tab[2]) / 2, (_tab[1] + _tab[3]) / 2, JEI_Text(_labels[_i]), 1.95 * _typeZ, 5, _active ? _ink : _muted);
+        JEI_UILabel((_tab[0] + _tab[2]) / 2, (_tab[1] + _tab[3]) / 2, JEI_Text(_labels[_i]), JEI_ReadingScale(1.95 * _typeZ), 5, _active ? _ink : _muted);
     }
     var _clip = _l.configViewport;
     var _previousClip = gpu_get_scissor();
@@ -223,7 +228,8 @@ function JEI_DrawConfig(_s, _l, _ink) {
     }
     if (_s.configTab != 0) {
         var _tip = _s.bindingNotice != "" ? _s.bindingNotice : (_s.binding != "" ? "press_key" : "bind_tip");
-        JEI_UILabel(_x + 325 * _z, _y + 482 * _z, JEI_Text(_tip), 1.5 * _typeZ, 5, _muted);
+        var _tipY = (_clip[3] + _l.popup[3] - 22 * _z) / 2;
+        JEI_UILabel(_x + 325 * _z, _tipY, JEI_Text(_tip), JEI_ReadingScale(1.5 * _typeZ), 5, _muted);
     }
 }
 
@@ -237,8 +243,9 @@ function JEI_DrawConfigContents(_s, _l, _ink, _muted, _typeZ) {
         var _label = JEI_Text(_section.label);
         var _font = JEI_UIFont(_label);
         var _left = _x + 35 * _z;
-        var _end = _left + JEI_TextWidth(_label, 1.52 * _typeZ, _font) + 13 * _z;
-        JEI_PanelLabel(_left, _mid, _label, 1.52 * _typeZ, 4, _muted, _font);
+        var _scale = JEI_ReadingScale(1.52 * _typeZ);
+        var _end = _left + JEI_TextWidth(_label, _scale, _font) + 13 * _z;
+        JEI_PanelLabel(_left, _mid, _label, _scale, 4, _muted, _font);
         JEI_Fill(JEI_Rect(_end, _mid, _clip[2] - _end, max(1, _z)), make_color_rgb(105, 87, 127));
     }
     if (_s.configTab == 0) {
@@ -247,10 +254,10 @@ function JEI_DrawConfigContents(_s, _l, _ink, _muted, _typeZ) {
         JEI_ConfigRow(_s, _l.editCatalog, _z, JEI_Text("edit_catalog"), JEI_Text(_s.editCatalog ? "setting_on" : "setting_off"), JEI_Text("edit_catalog_note"));
         var _row = _l.columnsRow;
         var _middle = (_row[1] + _row[3]) / 2;
-        JEI_UILabel(_row[0] + 8 * _z, _middle, JEI_Text("catalog_columns"), 1.92 * _typeZ, 4, _ink);
+        JEI_UILabel(_row[0] + 8 * _z, _middle, JEI_Text("catalog_columns"), JEI_ReadingScale(1.92 * _typeZ), 4, _ink);
         JEI_Arrow(_l.columnControls[0], -1, _s.settings.columns > 4, _s, _z);
         JEI_Arrow(_l.columnControls[1], 1, _s.settings.columns < 12, _s, _z);
-        JEI_PanelLabel(_x + 550 * _z, _middle, string(_s.settings.columns), 1.63 * _typeZ, 5, _ink);
+        JEI_PanelLabel(_x + 550 * _z, _middle, string(_s.settings.columns), JEI_ReadingScale(1.63 * _typeZ), 5, _ink);
         var _orderLabels = ["catalog_order_default", "catalog_order_name", "catalog_order_mod"];
         JEI_ConfigRow(_s, _l.catalogOrder, _z, JEI_Text("catalog_order"), JEI_Text(_orderLabels[_s.settings.catalogOrder]));
         return;

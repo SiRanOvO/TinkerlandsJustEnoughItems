@@ -122,7 +122,7 @@ function JEI_CaptureGameplay(_s, _input, _l) {
 }
 
 function JEI_BlockEditingKeys() {
-    var _keys = array_concat(JEI_GameplayKeys(), ["__K_INVENTORY_PRESSED", "__K_PAUSE_PRESSED", "__K_MAP_PRESSED", "__K_CODEX_PRESSED"]);
+    var _keys = array_concat(JEI_GameplayKeys(), ["__K_INVENTORY_PRESSED", "__K_PAUSE_PRESSED", "__K_CANCEL_PRESSED", "__K_MAP_PRESSED", "__K_CODEX_PRESSED"]);
     JEI_ClearActions(_keys);
 }
 
@@ -251,9 +251,16 @@ function JEI_Keyboard(_s, _input, _l) {
         return;
     }
     if (_s.configOpen) {
-        if (JEI_KeyPressed(_input, vk_escape)) { _s.configOpen = false; JEI_ConsumeKey(vk_escape); }
-        else if (JEI_InventoryPressed()) JEI_CloseInventory(_s);
-        else JEI_BlockEditingKeys();
+        if (JEI_KeyPressed(_input, vk_escape) || variable_global_get("__K_CANCEL_PRESSED")) {
+            JEI_CloseConfig(_s);
+            JEI_ConsumeKey(vk_escape);
+        } else if (JEI_InventoryPressed()) {
+            JEI_CloseInventory(_s);
+        } else if (JEI_KeyAction(_s, "search", _input)) {
+            JEI_CloseConfig(_s);
+            JEI_ConsumeKey(_s.settings.bindings.search.key);
+            JEI_StartSearch(_s);
+        } else JEI_BlockEditingKeys();
         return;
     }
     if (_l.storageModal || (_l.cookingModal && _s.detailOpen)) {

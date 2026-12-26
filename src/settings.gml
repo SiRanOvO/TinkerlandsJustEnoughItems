@@ -1,5 +1,5 @@
 function JEI_DefaultSettings() {
-    return {autoPause: true, overlayEnabled: true, imeFix: true, opacity: 0.79, font: 1, columns: 8, catalogOrder: 0, hiddenItems: {}, hiddenCount: 0, bindings: {
+    return {autoPause: true, overlayEnabled: true, developer: false, imeFix: true, opacity: 0.79, font: 1, columns: 8, catalogOrder: 0, hiddenItems: {}, hiddenCount: 0, bindings: {
         recipes: {key: 82, ctrl: false, shift: false, alt: false},
         uses: {key: 85, ctrl: false, shift: false, alt: false},
         overlay: {key: 79, ctrl: true, shift: false, alt: false},
@@ -17,6 +17,7 @@ function JEI_Settings() {
     ini_open("jei.ini");
     _c.autoPause = ini_read_real("ui", "autoPause", 1) != 0;
     _c.overlayEnabled = ini_read_real("ui", "overlayEnabled", 1) != 0;
+    _c.developer = ini_read_real("ui", "developer", 0) != 0;
     _c.imeFix = ini_read_real("ui", "imeFix", 1) != 0;
     _c.opacity = clamp(ini_read_real("ui", "opacity", 0.79), 0.6, 0.97);
     if (ini_read_real("ui", "styleRevision", 0) < 2 && (abs(_c.opacity - 0.90) < 0.001 || abs(_c.opacity - 0.82) < 0.001)) _c.opacity = 0.79;
@@ -70,6 +71,7 @@ function JEI_SaveSettings(_s) {
     ini_open("jei.ini");
     ini_write_real("ui", "autoPause", _c.autoPause);
     ini_write_real("ui", "overlayEnabled", _c.overlayEnabled);
+    ini_write_real("ui", "developer", _c.developer);
     ini_write_real("ui", "imeFix", _c.imeFix);
     ini_write_real("ui", "opacity", _c.opacity);
     ini_write_real("ui", "styleRevision", 2);
@@ -130,6 +132,14 @@ function JEI_AssignBinding(_s, _name, _b) {
     return true;
 }
 
+function JEI_CloseConfig(_s) {
+    _s.configOpen = false;
+    _s.configGeometry = undefined;
+    _s.configScrollDrag = undefined;
+    _s.binding = "";
+    _s.bindingNotice = "";
+}
+
 function JEI_ConfigClick(_s, _l, _input) {
     var _x = _input.x; var _y = _input.y;
     var _tab = _s.configTab;
@@ -162,7 +172,11 @@ function JEI_ConfigClick(_s, _l, _input) {
     if (!_inside) return;
     if (_s.configTab == 0) {
         if (JEI_Hit(_l.options[0], _input.x, _input.y)) { _s.settings.autoPause = !_s.settings.autoPause; JEI_SaveSettings(_s); }
-        else if (JEI_Hit(_l.developer, _input.x, _input.y)) JEI_ToggleDeveloper(_s);
+        else if (JEI_Hit(_l.developer, _input.x, _input.y)) {
+            JEI_ToggleDeveloper(_s);
+            _s.settings.developer = _s.developer;
+            JEI_SaveSettings(_s);
+        }
         else if (JEI_Hit(_l.editCatalog, _input.x, _input.y)) {
             _s.editCatalog = !_s.editCatalog;
             _s.page = 0;

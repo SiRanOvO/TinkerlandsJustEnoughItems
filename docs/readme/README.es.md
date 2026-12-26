@@ -6,7 +6,7 @@ Consulta objetos, recetas, usos y formas de obtención desde el inventario de Ti
 
 ## Instalación
 
-Descarga `Just_Enough_Items_1.10.1.zip` en [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest). Coloca el ZIP sin descomprimir en la carpeta `mods` del juego y reinicia. Al actualizar, retira el ZIP anterior de JEI.
+Descarga `Just_Enough_Items_1.11.0.zip` en [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest). Coloca el ZIP sin descomprimir en la carpeta `mods` del juego y reinicia. Al actualizar, retira el ZIP anterior de JEI.
 
 La interfaz del mod está disponible en chino simplificado e inglés. Los nombres de los objetos y estaciones siguen el idioma del juego.
 
@@ -21,6 +21,8 @@ JEI funciona por sí solo. Si instalas una versión compatible de Storage, sus o
 | Buscar y cambiar de página | `Ctrl+F` activa la búsqueda. Usa la rueda, las flechas o `Page Up` / `Page Down` para cambiar de página. |
 | Mostrar u ocultar la lista | Pulsa `Ctrl+O` con el inventario abierto. El mod recuerda la elección. |
 | Cerrar detalles o abrir ajustes | Pulsa `Esc` para cerrar los detalles. Abre los ajustes con el icono de herramienta junto al campo de búsqueda. |
+
+Pulsa `Esc` para cerrar los ajustes sin cerrar el inventario. También puedes hacer clic en el buscador para escribir o en un objeto de la izquierda para ver sus recetas o usos. JEI recuerda si activaste el modo de desarrollador. El modo de trucos se desactiva al entrar en un mundo.
 
 ## Recetas y obtención
 

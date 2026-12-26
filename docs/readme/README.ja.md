@@ -6,7 +6,7 @@ Tinkerlands のインベントリ画面で、アイテム、レシピ、用途�
 
 ## インストール
 
-[GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest) から `Just_Enough_Items_1.10.1.zip` をダウンロードし、展開せずにゲームの `mods` フォルダーに入れて、ゲームを起動し直してください。更新時は古い JEI の ZIP を取り除いてください。
+[GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest) から `Just_Enough_Items_1.11.0.zip` をダウンロードし、展開せずにゲームの `mods` フォルダーに入れて、ゲームを起動し直してください。更新時は古い JEI の ZIP を取り除いてください。
 
 Mod の画面表示は簡体字中国語と英語に対応しています。アイテム名と作業台名はゲームの言語設定に従います。
 
@@ -21,6 +21,8 @@ JEI は単独で使用できます。対応する Storage を一緒に導入す�
 | 検索・ページ移動 | `Ctrl+F` で検索欄に移動します。ホイール、矢印、または `Page Up` / `Page Down` でページを切り替えます。 |
 | 一覧の表示切替 | インベントリを開いて `Ctrl+O` を押します。最後の状態は保存されます。 |
 | 詳細を閉じる・設定を開く | `Esc` で詳細を閉じます。検索欄横の工具アイコンをクリックすると設定が開きます。 |
+
+`Esc` でインベントリを開いたまま設定を閉じられます。設定画面から直接検索欄をクリックして入力したり、左のアイテムをクリックしてレシピや用途を確認したりできます。開発者モードの設定は保存されます。チートモードはワールドに入るたびにオフになります。
 
 ## レシピと入手方法
 

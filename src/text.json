@@ -129,7 +129,7 @@
   "press_key": ["Press a key... Esc cancels", "请按快捷键… Esc 取消"],
   "binding_conflict": ["Already assigned; choose another key", "此快捷键已使用，请换一个"],
   "binding_reserved": ["Reserved key; choose another", "此按键为保留键，请换一个"],
-  "bind_tip": ["Click to rebind. Ctrl / Shift / Alt supported.", "点击修改，支持 Ctrl / Shift / Alt 组合"],
+  "bind_tip": ["Supports Ctrl / Shift / Alt combinations.", "支持 Ctrl / Shift / Alt 组合"],
   "search_tip": ["Right click: clear   Up / Down: history", "右键清空；上 / 下方向键浏览搜索历史"],
   "search_names": ["Words: name or internal key; spaces mean AND", "关键词匹配名称；空格连接多个条件"],
   "search_pinyin": ["Chinese names: full pinyin or initials (fengmi / fm)", "中文名称：fengmi / fm"],

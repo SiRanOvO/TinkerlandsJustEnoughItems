@@ -6,7 +6,7 @@ Tinkerlands 인벤토리에서 아이템, 제작법, 용도, 획득처를 찾아
 
 ## 설치
 
-[GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest)에서 `Just_Enough_Items_1.10.1.zip`을 내려받아 압축을 풀지 않고 게임의 `mods` 폴더에 넣은 뒤 게임을 다시 실행하세요. 업데이트할 때는 이전 JEI ZIP을 제거하세요.
+[GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest)에서 `Just_Enough_Items_1.11.0.zip`을 내려받아 압축을 풀지 않고 게임의 `mods` 폴더에 넣은 뒤 게임을 다시 실행하세요. 업데이트할 때는 이전 JEI ZIP을 제거하세요.
 
 모드 인터페이스는 중국어 간체와 영어를 제공합니다. 아이템과 제작대 이름은 게임에 설정된 언어를 따릅니다.
 
@@ -21,6 +21,8 @@ JEI는 단독으로 사용할 수 있습니다. 호환되는 Storage를 함께 �
 | 검색과 페이지 이동 | `Ctrl+F`로 검색창에 초점을 맞춥니다. 휠, 화살표 또는 `Page Up` / `Page Down`로 페이지를 넘깁니다. |
 | 목록 표시 또는 숨기기 | 인벤토리를 열고 `Ctrl+O`를 누릅니다. 마지막 상태가 저장됩니다. |
 | 상세 정보 닫기 또는 설정 열기 | `Esc`로 상세 정보를 닫습니다. 검색창 옆의 도구 아이콘으로 설정을 엽니다. |
+
+`Esc`를 누르면 인벤토리는 열린 채로 설정만 닫힙니다. 설정 화면에서 바로 검색창을 클릭해 입력하거나 왼쪽 아이템을 클릭해 제작법이나 용도를 확인할 수도 있습니다. 개발자 모드 설정은 저장됩니다. 치트 모드는 월드에 들어갈 때마다 꺼집니다.
 
 ## 제작법과 획득처
 

@@ -1,0 +1,33 @@
+{
+  "version": "1.11.0",
+  "steam_build_id": "27515571",
+  "package_sha256": "444092925ff5530365943fb3d487536aec81a2322a68e7f4f3e0230bb01fbd67",
+  "passed": 716,
+  "checks": {
+    "engine-tests": 231,
+    "input-tests": 68,
+    "search-tests": 76,
+    "search-tests-official": 76,
+    "ime-tests": 8,
+    "font-state-tests": 3,
+    "cache-tests": 54,
+    "performance-probe": 107,
+    "ui-preview": 4,
+    "world-ui": 32,
+    "world-ui-saved": 33,
+    "settings-session": 24
+  },
+  "tested_languages": [
+    "english",
+    "spanish",
+    "french",
+    "german",
+    "portuguese",
+    "japanese",
+    "korean",
+    "chinese_traditional",
+    "chinese_simplified",
+    "russian"
+  ],
+  "scope": "Isolated Windows single-player checks with six other mods. The official translation search run excludes the translation mod. Settings tests use separate launches and replayed input."
+}

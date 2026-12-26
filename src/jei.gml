@@ -64,7 +64,7 @@ function JEI_Init(_s) {
     _s.configOpen = false;
     _s.configGeometry = undefined;
     _s.cheat = false;
-    _s.developer = false;
+    _s.developer = _s.settings.developer;
     _s.development = {};
     _s.policyColumns = undefined;
     _s.hiddenCount = 0;

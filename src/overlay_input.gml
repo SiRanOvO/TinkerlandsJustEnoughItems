@@ -133,9 +133,7 @@ function JEI_ClosePanel(_s) {
     _s.pendingCatalogShortcut = undefined;
     _s.detailOpen = false;
     _s.ingredientPicker = undefined;
-    _s.configOpen = false;
-    _s.configGeometry = undefined;
-    _s.binding = "";
+    JEI_CloseConfig(_s);
     _s.dragTarget = "";
     _s.hover = -1;
 }
@@ -192,10 +190,24 @@ function JEI_Frame(_s, _input, _gw, _gh, _l = undefined) {
         _s.positioned = true;
         var _minX = _l.w + 8 * _l.z;
         _s.x = clamp(_input.x - _s.offsetX, _minX, _gw - (_l.popup[2] - _l.popup[0]) - 8 * _l.z);
-        _s.y = clamp(_input.y - _s.offsetY, 8 * _l.z, _gh - (_l.popup[3] - _l.popup[1]) - 8 * _l.z);
+        _s.y = clamp(_input.y - _s.offsetY, _l.minY, _gh - (_l.popup[3] - _l.popup[1]) - 8 * _l.z);
         return _action;
     }
-    if (_s.configOpen) { JEI_ConfigClick(_s, _l, _input); return _action; }
+    if (_s.configOpen) {
+        if ((!_input.leftPressed && !_input.rightPressed) || JEI_Hit(_l.popup, _input.x, _input.y) ||
+            !is_undefined(_s.configScrollDrag)) {
+            JEI_ConfigClick(_s, _l, _input);
+            return _action;
+        }
+        if (_input.leftPressed && JEI_Hit(_l.toggle, _input.x, _input.y)) {
+            JEI_ToolbarAction(_s, _input);
+            return _action;
+        }
+        JEI_CloseConfig(_s);
+        // The sidebar is already visible. Route the original press once, without
+        // testing it against a detail panel just revealed underneath settings.
+        if (!_action.capture) return _action;
+    }
     var _insideDetail = _s.detailOpen && JEI_Hit(_l.popup, _input.x, _input.y);
     var _insideContent = _insideDetail && (is_undefined(_l.recipeViewport) || JEI_Hit(_l.recipeViewport, _input.x, _input.y));
     if (_input.leftPressed || _input.rightPressed) {

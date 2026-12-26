@@ -10,7 +10,7 @@ function JEI_Layout(_s, _gw, _gh) {
     var _capacity = _cols * _rows;
     var _pages = max(1, ceil(array_length(_s.filtered) / _capacity));
     var _storageModal = JEI_StorageDetailModal(_s);
-    var _l = {z: _z, gw: _gw, gh: _gh, w: _w, h: _gh, x: 0, y: 0, cols: _cols, rows: _rows,
+    var _l = {z: JEI_PanelScale(_z), catalogScale: _z, gw: _gw, gh: _gh, w: _w, h: _gh, x: 0, y: 0, cols: _cols, rows: _rows,
         detailOpen:_s.detailOpen, configOpen:_s.configOpen, revision:_s.catalogDrawRevision,
         slot: 48 * _z, capacity: _capacity, pages: _pages, panel: JEI_Rect(0, 0, _w, _gh),
         sidebar: JEI_Rect(0, 0, _w, _gh), grid: JEI_Rect(16 * _z, _top, _cols * 48 * _z, _rows * 48 * _z),
@@ -30,6 +30,7 @@ function JEI_Layout(_s, _gw, _gh) {
     _l.pages = _l.capacity > 0 ? max(1, ceil(array_length(_s.filtered) / _l.capacity)) : 1;
     _s.page = clamp(_s.page, 0, _l.pages - 1);
     if (!_s.configOpen && !_s.detailOpen) return _l;
+    _z = _l.z;
     var _pw = 650 * _z;
     var _recipes = _s.configOpen ? [] : JEI_ViewRecipes(_s);
     var _recipeCount = array_length(_recipes);
@@ -42,6 +43,18 @@ function JEI_Layout(_s, _gw, _gh) {
     var _sourceHeight = _entryCount == 0 ? 208 : 170 + _l.sourceRowLimit * 55;
     var _bodyHeight = (_s.configOpen ? 510 :
         (_recipeCount == 0 ? _sourceHeight : (_compact ? 320 : 449))) * _z;
+    var _sourceReserve = _entryCount > 0 ? 55 * _z : 0;
+    // Use the original inventory-sized slots in small windows. Save the extra
+    // height for wrapped labels, rather than magnifying the empty margins.
+    var _slotSize = 68 * _l.catalogScale;
+    var _rowPitch = 110 * _z;
+    _l.materialScale = JEI_ReadingScale(1.75 * _z * _s.settings.font);
+    var _tight = _z > _l.catalogScale && _recipeCount > 0 && _current.provider != "cube";
+    if (_tight) {
+        _rowPitch = _slotSize + 12 * _z + 29 * _l.materialScale;
+        var _pagesHeight = array_length(_current.groups) > 6 ? 30 * _z : 0;
+        _bodyHeight = 150 * _z + (_compact ? 1 : 2) * _rowPitch + _pagesHeight + _sourceReserve;
+    }
     var _tagHeight = 0;
     var _descriptionHeight = 0;
     if (!_s.configOpen) {
@@ -57,7 +70,8 @@ function JEI_Layout(_s, _gw, _gh) {
     var _y = _s.positioned ? _s.y : _gh * 0.31 - _ph / 2;
     var _minX = _w + 8 * _z;
     var _px = clamp(_x, _minX, max(_minX, _gw - _pw - 8 * _z));
-    var _py = clamp(_y, 8 * _z, max(8 * _z, _gh - _ph - 8 * _z));
+    _l.minY = _s.pauseOwned ? 62 * _l.catalogScale : 8 * _z;
+    var _py = clamp(_y, _l.minY, _gh - _ph - 8 * _z);
     _l.popup = JEI_Rect(_px, _py, _pw, _ph);
     _l.header = JEI_Rect(_px + 20 * _z, _py + 16 * _z, _pw - 66 * _z, 65 * _z);
     if (_s.configOpen) {
@@ -76,7 +90,6 @@ function JEI_Layout(_s, _gw, _gh) {
         return _l;
     }
     // Reserve one source row in the original recipe frame; only subsequent rows need scrolling.
-    var _sourceReserve = _entryCount > 0 ? 55 * _z : 0;
     _l.sourceMaxOffset = max(0, _entryCount - 1);
     _s.sourceOffset = clamp(_s.sourceOffset, 0, _l.sourceMaxOffset);
     _l.recipeY = _py - _s.sourceOffset * 55 * _z;
@@ -121,9 +134,10 @@ function JEI_Layout(_s, _gw, _gh) {
         _s.detailPage = clamp(_s.detailPage, 0, _l.detailPages - 1);
         var _visible = min(6, array_length(_groups) - _s.detailPage * 6);
         var _cols = min(3, max(1, _visible));
-        _inputWidth = ((_cols - 1) * 124 + 68) * _z;
-        _flowLeft = _px + (_pw - _inputWidth - 188 * _z) / 2;
-        if (_l.detailPages > 1) _flowY -= 14 * _z;
+        _inputWidth = (_cols - 1) * 124 * _z + _slotSize;
+        _flowLeft = _px + (_pw - _inputWidth - 154 * _z - _slotSize / 2) / 2;
+        if (_tight) _flowY = _ry + 125 * _z + _slotSize / 2 + (_compact ? 0 : _rowPitch / 2);
+        else if (_l.detailPages > 1) _flowY -= 14 * _z;
         for (var _i = 0; _i < _visible; _i++) {
             var _group = _s.detailPage * 6 + _i;
             var _g = _groups[_group];
@@ -132,20 +146,21 @@ function JEI_Layout(_s, _gw, _gh) {
             if (is_struct(_hold) && _hold.recipe == _recipe && _hold.group == _group) _tick = _hold.tick;
             var _alt = _tick mod max(1, array_length(_g.ids));
             var _rowCols = min(3, _visible - floor(_i / 3) * 3);
-            var _left = _flowLeft + (_inputWidth - ((_rowCols - 1) * 124 + 68) * _z) / 2;
-            var _rowY = _flowY + (_visible <= 3 ? 0 : -55 + floor(_i / 3) * 110) * _z;
-            array_push(_l.materialSlots, {rect: JEI_Rect(_left + (_i mod 3) * 124 * _z, _rowY - 34 * _z, 68 * _z, 68 * _z),
+            var _left = _flowLeft + (_cols - _rowCols) * 62 * _z;
+            var _rowY = _flowY + (_visible <= 3 ? 0 : floor(_i / 3) - 0.5) * _rowPitch;
+            array_push(_l.materialSlots, {rect: JEI_Rect(_left + (_i mod 3) * 124 * _z, _rowY - _slotSize / 2, _slotSize, _slotSize),
                 id: _g.ids[_alt], ids: _g.ids, group: _group, amount: _g.amount, alternatives: array_length(_g.ids)});
         }
         var _pagerY = _ry + 370 * _z - (_sourceReserve > 0 ? 32 * _z : 0);
+        if (_tight) _pagerY = _ry + 125 * _z + 2 * _rowPitch;
         _l.materialPrevious = JEI_Rect(_px + 30 * _z, _pagerY, 28 * _z, 24 * _z);
         _l.materialNext = JEI_Rect(_px + 310 * _z, _pagerY, 28 * _z, 24 * _z);
     }
     // One centerline drives ingredients, output and the arrow in every recipe shape.
     _l.flowY = _flowY;
-    var _outputSize = (_cube ? 80 : 68) * _z;
+    var _outputSize = _cube ? 80 * _z : _slotSize;
     _l.outputSlot = JEI_Rect(_flowLeft + _inputWidth + 154 * _z - _outputSize / 2, _l.flowY - _outputSize / 2, _outputSize, _outputSize);
-    _l.arrowX = _flowLeft + _inputWidth + 60 * _z;
+    _l.arrowX = _flowLeft + _inputWidth + (_cube ? 60 * _z : 77 * _z - _slotSize / 4);
     var _iconSpan = (_l.stationItem >= 0 ? 41 : 0) * _z;
     var _stationScale = 2.12 * _z * _s.settings.font;
     var _stationRight = _l.variants > 1 ? _l.variant[0] - 14 * _z : _px + 624 * _z;

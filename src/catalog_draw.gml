@@ -5,7 +5,7 @@ function JEI_FreeCatalogSurface(_s) {
 }
 
 function JEI_DrawCatalogIcons(_s, _l, _first, _count, _x, _y) {
-    var _z = _l.z; var _slot = _l.slot;
+    var _z = _l.catalogScale; var _slot = _l.slot;
     for (var _i = 0; _i < _count; _i++) {
         var _id = _s.filtered[_first + _i];
         var _pos = JEI_CatalogSlotPosition(_l, _i);
@@ -24,7 +24,7 @@ function JEI_DrawCatalogGrid(_s, _l, _cream) {
     var _first = _s.page * _l.capacity;
     var _count = min(_l.capacity, array_length(_s.filtered) - _first);
     if (_count <= 0) return;
-    var _z = _l.z; var _x = _l.grid[0]; var _y = _l.grid[1]; var _slot = _l.slot;
+    var _z = _l.catalogScale; var _x = _l.grid[0]; var _y = _l.grid[1]; var _slot = _l.slot;
     if (_s.hover >= 0 || _s.detailOpen) {
         for (var _i = 0; _i < _count; _i++) {
             var _id = _s.filtered[_first + _i];

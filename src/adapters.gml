@@ -98,7 +98,8 @@ function JEI_ExternalGuiExclusionAreas() {
 function JEI_DefaultToolbarAction(_s, _input) {
     if (!_input.leftPressed) return;
     if (_input.ctrl) _s.cheat = !_s.cheat;
-    else { JEI_StopSearch(_s); _s.configOpen = !_s.configOpen; _s.binding = ""; }
+    else if (_s.configOpen) JEI_CloseConfig(_s);
+    else { JEI_StopSearch(_s); _s.configOpen = true; }
 }
 
 function JEI_ToolbarAction(_s, _input) {

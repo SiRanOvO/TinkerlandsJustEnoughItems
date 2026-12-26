@@ -6,7 +6,7 @@ Consultez les objets, leurs recettes, leurs usages et leurs sources depuis l’i
 
 ## Installation
 
-Téléchargez `Just_Enough_Items_1.10.1.zip` depuis [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest). Placez le ZIP tel quel dans le dossier `mods` du jeu et relancez le jeu. Retirez l’ancienne archive JEI lors d’une mise à jour.
+Téléchargez `Just_Enough_Items_1.11.0.zip` depuis [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest). Placez le ZIP tel quel dans le dossier `mods` du jeu et relancez le jeu. Retirez l’ancienne archive JEI lors d’une mise à jour.
 
 L’interface du mod est disponible en chinois simplifié et en anglais. Les noms des objets et des postes de fabrication suivent la langue du jeu.
 
@@ -21,6 +21,8 @@ JEI fonctionne seul. Avec une version compatible de Storage, les objets, les rec
 | Rechercher et changer de page | `Ctrl+F` place le curseur dans la recherche. Utilisez la molette, les flèches ou `Page Up` / `Page Down` pour changer de page. |
 | Afficher ou masquer la liste | Appuyez sur `Ctrl+O` avec l’inventaire ouvert. Le mod mémorise le choix. |
 | Fermer la fiche ou ouvrir les paramètres | Appuyez sur `Esc` pour fermer la fiche. Cliquez sur l’icône d’outil près de la recherche pour les paramètres. |
+
+Appuyez sur `Esc` pour fermer les paramètres en gardant l’inventaire ouvert. Vous pouvez aussi cliquer directement dans le champ de recherche ou sur un objet à gauche pour voir ses recettes ou ses utilisations. JEI mémorise le réglage du mode développeur. Le mode triche est désactivé à chaque entrée dans un monde.
 
 ## Recettes et sources
 

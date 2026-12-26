@@ -61,7 +61,6 @@ function JEI_Update() {
     JEI_UpdatePause(_s, _inventory, _world, _modal || _cooking, _codex);
     if (!_world) {
         JEI_SyncInventory(_s, false);
-        if (_s.developer) JEI_ToggleDeveloper(_s);
         _s.cheat = false;
         JEI_ResetCapture(_s); JEI_SyncGuard(_s, false);
         if (JEI_CubeFingerprint() > 0) {

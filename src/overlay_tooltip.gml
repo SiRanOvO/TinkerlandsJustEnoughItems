@@ -21,16 +21,16 @@ function JEI_TooltipLayout(_s, _l, _item = -1) {
     var _description = is_struct(_doc) ? _doc.description : "";
     var _origin = is_struct(_doc) ? _doc.origin : "Tinkerlands";
 
-    var _lines = []; var _maxWidth = min(400 * _z, _l.gw - 40 * _z); var _w = 92 * _z; var _y = 10 * _z;
+    var _lines = []; var _maxWidth = min(max(250, 400 * _z), _l.gw - 40 * _z); var _w = 92 * _z; var _y = 10 * _z;
     var _groups = [
-        {text:JEI_Name(_item), scale:1.8 * _z * _font, color:make_color_rgb(255,235,205), limit:3},
-        {text:_description, scale:1.6 * _z * _font, color:make_color_rgb(198,190,191), limit:12, ui:true},
+        {text:JEI_Name(_item), scale:JEI_ReadingScale(1.8 * _z * _font), color:make_color_rgb(255,235,205), limit:3},
+        {text:_description, scale:JEI_ReadingScale(1.6 * _z * _font), color:make_color_rgb(198,190,191), limit:12, ui:true},
         {text:_origin, scale:1.5 * _z * _font, color:make_color_rgb(144,143,230), limit:2}];
     if (_recipeId != "")
         array_push(_groups, {text:JEI_Text("tooltip_recipe_id") + _recipeId, scale:1.28 * _z * _font,
             color:make_color_rgb(211,199,226), limit:4, ui:true, caption:true});
     if (_groupIndex >= 0) {
-        var _scale = 1.6 * _z * _font;
+        var _scale = JEI_ReadingScale(1.6 * _z * _font);
         var _note = make_color_rgb(198,190,191);
         if (!is_undefined(_info)) {
             var _line = JEI_Text("material_stock") + string(_info.assigned) + "/" + string(_info.needed);
@@ -65,7 +65,7 @@ function JEI_TooltipLayout(_s, _l, _item = -1) {
         for (var _i = 0; _i < _count; _i++) {
             var _line = _wrapped[_i];
             if (_i + 1 == _count && array_length(_wrapped) > _count) _line = JEI_FitWidth(_line + "..", _group.scale, _maxWidth, _lineFont);
-            var _height = (_g == 0 ? 26 : (_caption ? 18 : 23)) * _z * _font;
+            var _height = max(11 * _group.scale, (_g == 0 ? 26 : (_caption ? 18 : 23)) * _z * _font);
             array_push(_lines, {text:_line, scale:_group.scale, color:_group.color, font:_lineFont, y:_y + _height / 2});
             _w = max(_w, JEI_TextWidth(_line, _group.scale, _lineFont)); _y += _height;
         }
@@ -195,6 +195,7 @@ function JEI_DrawPause(_s, _w = -1, _h = -1) {
     if (_w < 0) _w = display_get_gui_width();
     if (_h < 0) _h = display_get_gui_height();
     var _z = min(_w / 1920, _h / 1080);
-    JEI_Fill(JEI_Rect(_w / 2 - 100 * _z, 12 * _z, 200 * _z, 42 * _z), make_color_rgb(21, 19, 27), 0.9);
-    JEI_UILabel(_w / 2, 33 * _z, JEI_Text("paused"), 2.1 * _z, 5, make_color_rgb(255, 235, 205));
+    var _type = JEI_PanelScale(_z);
+    JEI_Fill(JEI_Rect(_w / 2 - 100 * _type, 12 * _z, 200 * _type, 42 * _z), make_color_rgb(21, 19, 27), 0.9);
+    JEI_UILabel(_w / 2, 33 * _z, JEI_Text("paused"), 2.1 * _type, 5, make_color_rgb(255, 235, 205));
 }

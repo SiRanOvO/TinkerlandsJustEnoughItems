@@ -11,7 +11,7 @@ from tools.extension_bases import extension_bases
 from tools.search_plans import attach_search_plans
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.10.1'
+VERSION = '1.11.0'
 PACKAGE_NAME = f'Just_Enough_Items_{VERSION}.zip'
 SCRIPTS = [('JEI@cs_jei_main', 5005, 'jei.gml'),
            ('JEI@cs_jei_on_mod_load', 5003, 'load.gml'),

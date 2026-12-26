@@ -6,7 +6,7 @@ Im Inventar von Tinkerlands lassen sich Gegenstände, Rezepte, Verwendungen und 
 
 ## Installation
 
-Lade `Just_Enough_Items_1.10.1.zip` unter [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest) herunter. Lege die ZIP-Datei unverändert in den Ordner `mods` des Spiels und starte es neu. Entferne beim Update die alte JEI-ZIP.
+Lade `Just_Enough_Items_1.11.0.zip` unter [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest) herunter. Lege die ZIP-Datei unverändert in den Ordner `mods` des Spiels und starte es neu. Entferne beim Update die alte JEI-ZIP.
 
 Die Mod-Oberfläche ist auf vereinfachtem Chinesisch und Englisch verfügbar. Die Namen der Gegenstände und Werkstationen folgen der aktuellen Spielsprache.
 
@@ -21,6 +21,8 @@ JEI funktioniert eigenständig. Mit einer kompatiblen Version von Storage ersche
 | Suchen und blättern | `Ctrl+F` aktiviert die Suche. Mausrad, Pfeile oder `Page Up` / `Page Down` blättern. |
 | Liste ein- oder ausblenden | Bei geöffnetem Inventar `Ctrl+O` drücken. Die Auswahl wird gespeichert. |
 | Details schließen oder Einstellungen öffnen | `Esc` schließt die Details. Das Werkzeugsymbol neben der Suche öffnet die Einstellungen. |
+
+Mit `Esc` schließt du die Einstellungen und lässt das Inventar offen. Du kannst auch direkt ins Suchfeld klicken oder links einen Gegenstand auswählen, um seine Rezepte oder Verwendungen zu sehen. JEI merkt sich die Einstellung für den Entwicklermodus. Der Cheatmodus ist beim Betreten einer Welt immer ausgeschaltet.
 
 ## Rezepte und Bezugsquellen
 

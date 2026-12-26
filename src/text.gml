@@ -8,15 +8,20 @@ function JEI_Text(_key) {
 
 function JEI_UIFont(_text) {
     if (JEI_Locale() != 1) return "";
-    var _font = "fontFusionHans";
-    if (!variable_global_exists("__JEI_UIGlyphText")) variable_global_set("__JEI_UIGlyphText", {});
-    var _cache = variable_global_get("__JEI_UIGlyphText");
-    if (!variable_struct_exists(_cache, _text)) {
-        var _ensure = JEI_Runtime().ensureFont;
-        if (!is_undefined(_ensure)) _ensure(_text, _font);
-        variable_struct_set(_cache, _text, true);
+    // A direct Traditional launch only registers the active Fusion font.
+    // Supply the Simplified labels to that font, including after a switch.
+    var _fonts = variable_global_get("__FONTS");
+    var _cache = variable_global_exists("__JEI_UIGlyphText") ? variable_global_get("__JEI_UIGlyphText") : undefined;
+    if (is_undefined(_cache) || _cache.font != _fonts.normal) {
+        _cache = {font:_fonts.normal, labels:{}};
+        variable_global_set("__JEI_UIGlyphText", _cache);
     }
-    return _font;
+    if (!variable_struct_exists(_cache.labels, _text)) {
+        var _ensure = JEI_Runtime().ensureFont;
+        if (!is_undefined(_ensure)) _ensure(_text, _fonts.normalString);
+        variable_struct_set(_cache.labels, _text, true);
+    }
+    return _fonts.normalString;
 }
 
 function JEI_InlineUI(_text) {

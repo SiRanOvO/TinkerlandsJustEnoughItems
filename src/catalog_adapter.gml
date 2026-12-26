@@ -131,6 +131,7 @@ function JEI_CanGive(_s, _id) {
 function JEI_ToggleDeveloper(_s) {
     _s.developer = !_s.developer;
     if (!_s.developer && JEI_DevelopmentItem(_s, _s.selected)) {
+        _s.detailOpen = false;
         _s.selected = -1;
         JEI_RecipeRows(_s);
     }
