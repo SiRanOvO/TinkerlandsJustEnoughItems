@@ -177,6 +177,29 @@ function JEI_DefaultSearchMetadata(_s, _id, _row, _doc = undefined, _ordinary = 
     _doc.tagLabels = _group.labels;
 }
 
+function JEI_StartSearchRows(_j) {
+    var _w = _j.work, _ctx = JEI_NewSearchMetadataContext();
+    _w.searchMetadataContext = _ctx;
+    _ctx.packParts = array_create(64);
+    _ctx.packFields = ["name", "modName", "tooltip", "tags", "category", "nativeId", "resourceKey"];
+    if (!_j.usedNativeIndex) return;
+    if (is_struct(_j.plan) && is_undefined(_j.previous)) {
+        var _plan = JEI_NativeIndexPart(_j.plan.file, _j.plan.offset, _j.plan.part);
+        if (is_array(_plan)) {
+            _ctx.plan = {groups:array_create(_plan[0],undefined), slots:_plan[1], words:_plan[2], checks:_plan[3],
+                language:JEI_Runtime().language, translated:_j.plan.translated};
+            _ctx.planCount = array_length(_plan[1]);
+        }
+        _j.plan = undefined;
+    }
+    var _count = array_length(_w.items);
+    _w.searchRows = array_create(_count);
+    _w.normalItems = array_create(_count - _w.hiddenCount);
+    for (var _field = 0; _field < array_length(_ctx.packFields); _field++)
+        variable_struct_set(_w.searchBlobs, _ctx.packFields[_field], array_create(ceil(_count / 32)));
+    _ctx.visibleAt = 0;
+}
+
 // Only the verified numeric prefix has one origin and a known class per
 // row. Decode a range in place, keeping the per-row deadline and the same
 // 32-row search blocks as the ordinary and extension builders.
@@ -210,7 +233,9 @@ function JEI_ApplySearchPlan(_s, _at, _deadline) {
         } else {
             _doc.category = _group.category; _doc.tags = _group.tags; _doc.tagLabels = _group.tagLabels;
             _doc.origin = _group.origin; _doc.modName = _group.modName;
-            switch (_flag mod 4) {
+            // New translations may contain markup, item references or a
+            // missing tooltip. The original direct lookup no longer suffices.
+            switch (_plan.translated ? 0 : _flag mod 4) {
                 case 1: _doc.description = ""; break;
                 case 2: _doc.description = _lookup(_row[_desc]); break;
                 case 3: _doc.description = _lookup(_row[_desc][0]); break;

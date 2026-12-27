@@ -137,10 +137,11 @@ def stored_fields(base):
 
 def order_sources(fields):
     # GameMaker can enumerate struct keys in different orders across launches.
-    # Number shared records by first use, without changing any item's display order.
+    # First use breaks ties independently of the engine's enumeration order.
     rows, links = fields['sourceRows'], fields['acquisitions']
     old_names = fields.get('sourceLabels')
     ordered, names, row_ids, name_ids = [], [], {}, {}
+    distinct = {}
     for key in sorted(links, key=int):
         selected = []
         for index in links[key]:
@@ -152,11 +153,23 @@ def order_sources(fields):
                     name_ids[identity] = len(names)
                     names.append(label)
                 row['name'] = name_ids[identity]
-                row_ids[index] = len(ordered)
-                ordered.append(row)
+                # The game can allocate separate objects for identical drops.
+                # Match the disk writer: every field, including chance, is significant.
+                record = encode(row)
+                if record not in distinct:
+                    distinct[record] = len(ordered)
+                    ordered.append(row)
+                row_ids[index] = distinct[record]
             selected.append(row_ids[index])
         links[key] = selected
-    fields['sourceRows'], fields['sourceLabels'] = ordered, names
+    # Small ordinals cost fewer digits on disk. Only the shared table moves,
+    # never the list of sources for an individual item.
+    uses = Counter(chain.from_iterable(links.values()))
+    order = sorted(range(len(ordered)), key=lambda i: -uses[i])
+    remap = {previous: current for current, previous in enumerate(order)}
+    fields['sourceRows'] = [ordered[i] for i in order]
+    fields['sourceLabels'] = names
+    fields['acquisitions'] = {key: [remap[i] for i in ids] for key, ids in links.items()}
 
 
 def pack_fields(catalogs):

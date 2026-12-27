@@ -18,32 +18,64 @@ function JEI_CacheSignature(_kind) {
     file_text_close(_file);
     return string_pos("JEI-CATALOG-4:", _line) == 1 ? string_copy(_line, 15, 32) : "";
 }
-function JEI_CacheHashStart(_j, _tablesOnly = undefined) {
+function JEI_CatalogSeed(_work) {
+    return "JEI catalog detail 16:" + string(_work.language);
+}
+function JEI_CacheHashStart(_j, _tablesOnly = undefined, _withoutNames = false) {
     var _tables = ["ITEM","RECIPE","COOK","CRAFT_TABLE","ITEM_TYPE","ITEM_POOL","MOB","NPC","QUEST","CONTRACT",
         "BIOME","LOOT","FISH","INTERACTABLE","BLOCK","TOP","ROOF","UPGRADE","WORLDGEN","CUBE","ISLAND","TILE"];
     var _globals = [];
     for (var _i = 0; _i < array_length(_tables); _i++) {
         array_push(_globals, "__DB_" + _tables[_i]); array_push(_globals, "__STR_E_" + _tables[_i] + "_DATA");
     }
-    array_push(_globals, "__LANG", "__DB_SCRIPT", "__CUBE_RECIPES");
-    var _seed = "JEI catalog detail 16:" + string(_j.work.language);
+    if (!_withoutNames) array_push(_globals, "__LANG");
+    array_push(_globals, "__DB_SCRIPT", "__CUBE_RECIPES");
+    var _seed = JEI_CatalogSeed(_j.work);
     var _sets = JEI_API().staticRecipes;
     // A static extension changes both the recipe links and which items are visible.
     // Include its entire ordered data before looking up the disk or packaged index.
     if (is_undefined(_tablesOnly) && array_length(_sets) > 0) _seed += ":static-v1:" + json_stringify(_sets);
     _j.hashJob = {globals:_globals, table:0, at:0, keys:[], hashes:[], hash:md5_string_utf8(_seed), data:undefined,
-        fixedTables:_tablesOnly};
+        fixedTables:_tablesOnly, base:undefined, withoutNames:_withoutNames};
 }
+// On a fresh install, the full catalog and the fixed tables usually differ
+// only at the ends of a few arrays. Serialize each shared page once. Both
+// hashes keep the same page boundaries as independent version 4 readers.
+function JEI_HashBasePage(_base, _name, _at, _end, _text) {
+    var _fixed = _base.fixed;
+    if (is_array(_fixed)) {
+        var _count = array_length(_fixed);
+        if (_at >= _count) return;
+        if (_end > _count || _name == "__DB_CRAFT_TABLE") {
+            var _page = [];
+            array_copy(_page, 0, _fixed, _at, min(_count, _end) - _at);
+            _text = json_stringify(_page);
+        }
+    }
+    _base.hash = md5_string_utf8(_base.hash + _text);
+}
+
 function JEI_CacheHashStep(_j) {
     var _h = _j.hashJob;
     if (_h.table >= array_length(_h.globals)) { _j.signature = _h.hash; return true; }
     var _name = _h.globals[_h.table];
+    var _base = _h.base;
     if (_h.at == 0) {
+        // Item tooltips use the language grid. Packaged relationships depend
+        // on the selected language and the translated fields in the DB rows.
+        if (_name == "__LANG") {
+            _h.beforeLanguage = _h.hash;
+            if (is_struct(_base)) _base.beforeLanguage = _base.hash;
+        }
         // Native reference tables are independent of UI-only mod script identities.
         // The compiled index separately validates unresolved item callbacks against live scripts.
         if (_name == "__DB_SCRIPT") {
             _h.nativeTables = _h.hash;
             _h.hash = md5_string_utf8(_h.hash + ":native-ingredient-keys-v1");
+            if (is_struct(_base)) _base.nativeTables = _base.hash;
+        } else if (is_struct(_base)) {
+            _base.fixed = variable_struct_get(_base.fixedTables, _name);
+            _base.hash = md5_string_utf8(_base.hash + _name);
         }
         _h.data = variable_global_exists(_name) ? variable_global_get(_name) : undefined;
         if (is_struct(_h.fixedTables) && variable_struct_exists(_h.fixedTables, _name))
@@ -56,7 +88,10 @@ function JEI_CacheHashStep(_j) {
         var _height = ds_grid_height(_v); var _width = ds_grid_width(_v); var _end = min(_height,_h.at + 128);
         var _part = ds_grid_create(_width,max(1,_end - _h.at));
         if (_end > _h.at) ds_grid_set_grid_region(_part,_v,0,_h.at,_width - 1,_end - 1,0,0);
-        _h.hash = md5_string_utf8(_h.hash + ds_grid_write(_part)); ds_grid_destroy(_part); _h.at = _end;
+        var _text = ds_grid_write(_part);
+        ds_grid_destroy(_part);
+        if (is_struct(_base)) _base.hash = md5_string_utf8(_base.hash + _text);
+        _h.hash = md5_string_utf8(_h.hash + _text); _h.at = _end;
         if (_end >= _height) { array_push(_h.hashes,[_name,_h.hash]); _h.table += 1; _h.at = 0; }
         return false;
     }
@@ -72,9 +107,31 @@ function JEI_CacheHashStep(_j) {
     else if (is_struct(_v)) {
         for (var _i = _h.at; _i < _end; _i++) array_push(_page, [_h.keys[_i], variable_struct_get(_v, _h.keys[_i])]);
     } else _page = [_v];
-    _h.hash = md5_string_utf8(_h.hash + json_stringify(_page)); _h.at = _end;
+    if (_h.withoutNames && _name == "__DB_ITEM") {
+        // A translated name can change visibility and source grouping. This
+        // projection only authorizes recipe links. Work on private row copies.
+        for (var _i = 0; _i < array_length(_page); _i++) {
+            var _row = _page[_i];
+            if (!is_array(_row) || array_length(_row) <= 2 || !is_string(_row[2])) continue;
+            var _copy = JEI_TablePrefix(_row, array_length(_row));
+            _copy[2] = "";
+            _page[@ _i] = _copy;
+        }
+    }
+    var _text = json_stringify(_page);
+    if (is_struct(_base) && _name != "__DB_SCRIPT" && _name != "__CUBE_RECIPES")
+        JEI_HashBasePage(_base, _name, _h.at, _end, _text);
+    _h.hash = md5_string_utf8(_h.hash + _text); _h.at = _end;
     if (_end >= _length) {
-        if (_name == "__CUBE_RECIPES") _j.nativeSignature = md5_string_utf8(_h.nativeTables + json_stringify(_v));
+        if (_name == "__CUBE_RECIPES") {
+            var _cubes = json_stringify(_v);
+            _j.nativeSignature = md5_string_utf8(_h.nativeTables + _cubes);
+            if (!_h.withoutNames) _j.relationshipSignature = md5_string_utf8(_h.beforeLanguage + _cubes);
+            if (is_struct(_base)) {
+                _base.nativeSignature = md5_string_utf8(_base.nativeTables + _cubes);
+                _base.relationshipSignature = md5_string_utf8(_base.beforeLanguage + _cubes);
+            }
+        }
         array_push(_h.hashes,[_name,_h.hash]); _h.table += 1; _h.at = 0;
     }
     return false;
@@ -85,8 +142,8 @@ function JEI_CacheFields(_kind) {
     if (_kind == "sources") return [["acquisitions",2,16]];
     return [["meta",0,1],["items",1,256],["normalItems",1,256],["itemKeys",2,128],["allRecipes",1,32],["byItem",2,96],["byUses",2,96],
         ["sources",2,128],["development",2,128],["scriptKeys",2,128],
-        ["searchRows",1,32],["blob_name",1,4],["blob_modName",1,4],
-        ["blob_tooltip",1,4],["blob_tags",1,4],["blob_category",1,4],["blob_nativeId",1,4],["blob_resourceKey",1,4]];
+        ["searchRows",1,32],["blob_name",1,8],["blob_modName",1,8],
+        ["blob_tooltip",1,8],["blob_tags",1,8],["blob_category",1,8],["blob_nativeId",1,8],["blob_resourceKey",1,8]];
 }
 function JEI_CacheRecipeKey(_recipe) {
     if (_recipe.provider == "craft") return "craft:" + string(_recipe.nativeRecipeIndex);
@@ -119,7 +176,8 @@ function JEI_CacheLinks(_rows, _indices) {
     var _count = array_length(_indices); var _length = array_length(_rows);
     for (var _i = 0; _i < _count; _i++) {
         var _at = _indices[_i];
-        if (!JEI_Number(_at) || _at < 0 || _at >= _length || floor(_at) != _at)
+        // Avoid a script dispatch per link while retaining every disk check.
+        if (!is_numeric(_at) || is_bool(_at) || _at < 0 || _at >= _length || floor(_at) != _at)
             throw "Invalid cached row ordinal";
         _indices[@ _i] = _rows[_at];
     }

@@ -1,5 +1,5 @@
-// The complete disk signature always includes every row. Only a miss may
-// try a second, separately verified base for append-only content.
+// Keep every row in the disk signature. Only append-only content can also
+// use a separately verified projection for the packaged relationships.
 function JEI_ModRow(_row) {
     return is_array(_row) && array_length(_row)>1 && is_string(_row[1]) && string_pos("@", _row[1])>1;
 }
@@ -69,9 +69,8 @@ function JEI_BaseTables(_work) {
         }
         _fixed.__DB_CRAFT_TABLE = _copy;
     }
-    var _base = {work:_work, firstItem:_firstItem, firstRecipe:_firstRecipe, firstNPC:_firstNPC, keys:_keys};
-    JEI_CacheHashStart(_base, _fixed);
-    return _base;
+    return {work:_work, firstItem:_firstItem, firstRecipe:_firstRecipe, firstNPC:_firstNPC, keys:_keys,
+        fixedTables:_fixed, hash:md5_string_utf8(JEI_CatalogSeed(_work)), rebuildSources:false};
 }
 
 // Re-key the previous mod suffix before adding anything at its old positions.
@@ -172,8 +171,8 @@ function JEI_ExtensionStep(_j) {
             _j.at++; return;
         }
         variable_global_set("__JEI_ItemKeys",_w.keyCache);
-        _w.acquisitionsReady=true;
-        _w.policyColumns=JEI_ItemPolicyColumns();
+        _w.acquisitionsReady=!_e.rebuildSources;
+        if (!_e.rebuildSources) _w.policyColumns=JEI_ItemPolicyColumns();
     } else if (_j.part==1) {
         var _at=_e.firstRecipe+_i;
         if (_at<_w.recipeCount) {
@@ -210,7 +209,7 @@ function JEI_ExtensionStep(_j) {
         }
     } else {
         var _added=_e.catalog.items;
-        if (_i<array_length(_added)+array_length(_a.items)) {
+        if (!_e.rebuildSources && _i<array_length(_added)+array_length(_a.items)) {
             var _id=_i<array_length(_added) ? _added[_i] : _a.items[_i-array_length(_added)];
             var _reason=JEI_DefaultItemPolicy(_w,_id,JEI_ItemRow(_id));
             if (_reason!="") {variable_struct_set(_w.development,string(_id),_reason); _w.hiddenCount++;}
@@ -225,6 +224,11 @@ function JEI_ExtensionStep(_j) {
         _w.items=array_concat(_w.items,_added,_tail);
         _w.policyColumns=undefined;
         _j.extension=undefined; _j.extendedIndex=true; _j.usedNativeIndex=true;
+        if (_e.rebuildSources) {
+            _w.hiddenCount = 0;
+            _j.part = 0; _j.at = 1; _j.stage = 10;
+            return;
+        }
         _j.part=0; _j.at=0; _j.stage=9;
         JEI_StartSearchReuse(_j,_e.firstItem);
         return;

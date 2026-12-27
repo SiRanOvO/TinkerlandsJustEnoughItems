@@ -70,7 +70,9 @@ function JEI_BeginCatalog(_s) {
     _s.catalogJob = JEI_NewCatalogJob(JEI_NewCatalogWork(), JEI_CacheEligible());
 }
 function JEI_NewCatalogJob(_w, _cache) {
-    return {work:_w, stage:_cache && (JEI_CacheSignature("core") != "" || !is_undefined(JEI_NativeIndexInfo())) ? -3 : 0, at:1, part:0, provider:0,
+    var _cached = _cache && JEI_CacheSignature("core") != "";
+    var _indexed = _cache && !is_undefined(JEI_NativeIndexInfo());
+    var _job = {work:_w, stage:_cached || _indexed ? -3 : 0, at:1, part:0, provider:0,
         items:variable_global_get("__DB_ITEM"), itemIds:{}, recipes:variable_global_get("__DB_RECIPE"),
         cooks:variable_global_exists("__DB_COOK") ? variable_global_get("__DB_COOK") : [],
         itemScript:asset_get_index("db_item"),
@@ -80,13 +82,17 @@ function JEI_NewCatalogJob(_w, _cache) {
         started:get_timer(),coreWallMs:0,cpuUs:0,maxSliceUs:0,slices:0,maxStage:0,
         acquisitionTables:["MOB","NPC","QUEST","CONTRACT","ISLAND","BIOME","LOOT","INTERACTABLE","BLOCK","TOP","TILE"],
         sourceTables:["LOOT","ITEM_POOL","NPC","QUEST","FISH","MOB","CONTRACT","BLOCK","INTERACTABLE","TOP","ROOF","UPGRADE","WORLDGEN"]};
+    if (_job.stage == -3) {
+        JEI_CacheHashStart(_job);
+        if (!_cached) _job.hashJob.base = JEI_BaseTables(_w);
+    }
+    return _job;
 }
 function JEI_CatalogNext(_j) { _j.stage += 1; _j.at = 1; _j.part = 0; }
 
 function JEI_CatalogStep(_j, _deadline=0) {
     var _w = _j.work; var _i = _j.at;
     if (_j.stage == -3) {
-        if (!variable_struct_exists(_j, "hashJob")) JEI_CacheHashStart(_j);
         if (JEI_CacheHashStep(_j)) {
             _j.reader = JEI_CacheReadBegin("core",_j.signature);
             if (is_struct(_j.reader)) _j.stage = -2;
@@ -97,7 +103,10 @@ function JEI_CatalogStep(_j, _deadline=0) {
     if (_j.stage == -2) {
         JEI_CacheReadStep(_w,_j.reader);
         if (_j.reader.done) {
-            if (_j.reader.failed) { _j.work = JEI_NewCatalogWork(); _j.stage = 0; }
+            if (_j.reader.failed) {
+                _j.work = JEI_NewCatalogWork();
+                if (!JEI_BeginNativeIndex(_j,true)) _j.stage = 0;
+            }
             else { _j.coreHit = true; _j.stage = 10; variable_global_set("__JEI_ItemKeys",_w.keyCache); }
             _j.reader = undefined;
         }
@@ -219,31 +228,7 @@ function JEI_CatalogStep(_j, _deadline=0) {
             _w.searchMetadataContext = undefined;
             _j.coreReady = true; _j.stage = _j.cache ? 12 : 14; _j.at = 1; return;
         }
-        if (_i == 0) {
-            _w.searchMetadataContext = JEI_NewSearchMetadataContext();
-            // A build owns one scratch block, not a new array for every block.
-            _w.searchMetadataContext.packParts = array_create(64);
-            _w.searchMetadataContext.packFields = ["name", "modName", "tooltip", "tags", "category", "nativeId", "resourceKey"];
-            // The verified native index already supplies both final counts.
-            if (_j.usedNativeIndex) {
-                if (is_struct(_j.plan) && is_undefined(_j.previous)) {
-                    var _plan=JEI_NativeIndexPart(_j.plan.file,_j.plan.offset,_j.plan.part);
-                    if (is_array(_plan)) {
-                        _w.searchMetadataContext.plan={groups:array_create(_plan[0],undefined),slots:_plan[1],
-                            words:_plan[2], checks:_plan[3], language:JEI_Runtime().language};
-                        _j.plan=undefined;
-                        _w.searchMetadataContext.planCount=array_length(_plan[1]);
-                    }
-                }
-                var _count = array_length(_w.items);
-                _w.searchRows = array_create(_count);
-                _w.normalItems = array_create(_count - _w.hiddenCount);
-                var _fields = _w.searchMetadataContext.packFields;
-                for (var _field = 0; _field < array_length(_fields); _field++)
-                    variable_struct_set(_w.searchBlobs, _fields[_field], array_create(ceil(_count / 32)));
-                _w.searchMetadataContext.visibleAt = 0;
-            }
-        }
+        if (_i == 0) JEI_StartSearchRows(_j);
         // Keep one search cursor per slice. Check the same deadline after
         // every row (or checked block) without redispatching all job stages.
         var _items=_w.items, _length=array_length(_items);
@@ -279,6 +264,10 @@ function JEI_CatalogStep(_j, _deadline=0) {
                 // A missing/corrupt source file does not make a complete core
                 // clickable until the matching source data has been rebuilt.
                 _j.coreReady = true; _j.stage = 13; _j.at = 1;
+            } else if (_j.usedNativeIndex) {
+                // The verified tables already give all source IDs. A name
+                // change still requires the live item and blueprint policy.
+                _j.stage = 8; _j.at = 0; _j.part = 0;
             } else {
                 _j.acquired = variable_struct_get_names(_w.acquisitions);
                 _j.stage = 5; _j.at = 0; _j.part = 0;

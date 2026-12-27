@@ -64,14 +64,19 @@ function JEI_BeginNativeIndex(_j, _tryBase = false) {
     var _entry = variable_struct_get(_manifest.sets, _j.nativeSignature);
     if (is_undefined(_entry)) {
         if (!_tryBase || !variable_struct_exists(_manifest,"bases")) return false;
-        var _base = JEI_BaseTables(_j.work);
-        if (!is_struct(_base)) return false;
+        var _base = _j.hashJob.base;
+        if (is_undefined(_base)) {
+            _base = JEI_BaseTables(_j.work);
+            if (!is_struct(_base)) return false;
+            JEI_CacheHashStart(_base, _base.fixedTables);
+        }
         _base.manifest = _manifest;
         _j.extension = _base;
     }
+    _j.hashJob.base = undefined;
     var _stamp = variable_struct_exists(_manifest,"identities") ? variable_struct_get(_manifest.identities,_j.nativeSignature) : undefined;
     _j.nativeRead = {file:_file, offset:_info[0] + _info[1], fields:_manifest.fields,
-        blocks:_manifest.blocks, entry:_entry, data:{}, at:0, searchBase:_stamp,
+        blocks:_manifest.blocks, entry:_entry, data:{}, at:0, searchBase:_stamp, translated:false,
         searchPlans:variable_struct_get(_manifest,"searchPlans")};
     _j.stage = -1;
     return true;
@@ -98,41 +103,70 @@ function JEI_BindNativeIndex(_j, _data) {
     _w.byItem = _data.byItem; _w.byUses = _data.byUses; _w.acquisitions = _data.acquisitions;
     _w.hiddenCount = _data.meta.hiddenCount; _w.cubeCount = _data.meta.cubeCount; _w.cubeSkipped = _data.meta.cubeSkipped;
     JEI_RestoreCubeIds(_w);
-    if (_j.cache && !is_struct(_j.extension)) _w.cacheLinks = JEI_SaveNativeLinks(_data);
+    if (is_struct(_j.extension) && _j.extension.rebuildSources) {
+        // Live acquisition processing owns the translated names and deduplication.
+        _j.nativeLinks = [undefined, [_w.byItem, _w.allRecipes], [_w.byUses, _w.allRecipes]];
+        _j.part = 1; _j.at = 0;
+        return true;
+    }
+    if (_j.cache) _w.cacheLinks = JEI_SaveNativeLinks(_data, !is_struct(_j.extension));
     _j.nativeLinks = [[_data.sourceRows, _data.sourceLabels], [_w.byItem, _w.allRecipes], [_w.byUses, _w.allRecipes],
         [_w.acquisitions, _data.sourceRows]];
     _j.part = 0; _j.at = 0; _j.stage = -1;
     return true;
 }
 
+function JEI_SelectBase(_j, _read) {
+    var _base = _j.extension, _manifest = _base.manifest;
+    if (!variable_struct_exists(_base, "nativeSignature") && !JEI_CacheHashStep(_base)) return;
+    var _stamp = _base.nativeSignature;
+    if (!variable_struct_exists(_manifest.bases, _stamp) && variable_struct_exists(_manifest, "relations")) {
+        _read.translated = true;
+        _stamp = variable_struct_get(_manifest.relations, _base.relationshipSignature);
+        if (is_undefined(_stamp)) {
+            // This independent job leaves the exact search cache key intact.
+            if (!_base.rebuildSources) {
+                _base.rebuildSources = true;
+                _base.recipeJob = {work:_j.work};
+                JEI_CacheHashStart(_base.recipeJob, _base.fixedTables, true);
+            }
+            if (!JEI_CacheHashStep(_base.recipeJob)) return;
+            _stamp = variable_struct_get(_manifest.recipes, _base.recipeJob.nativeSignature);
+            _base.recipeJob = undefined;
+        }
+    }
+    var _record = is_undefined(_stamp) ? undefined : variable_struct_get(_manifest.bases, _stamp);
+    if (!is_array(_record) || _record[1] != _base.firstItem || _record[2] != _base.firstRecipe || _record[3] != _base.firstNPC) {
+        _j.nativeRead = undefined; _j.extension = undefined; _j.stage = 0;
+        return;
+    }
+    _read.entry = variable_struct_get(_manifest.sets, _record[0]);
+    _read.searchBase = _stamp;
+    _base.previousKeys = _record[4];
+    _base.manifest = undefined; _base.hashJob = undefined; _base.fixedTables = undefined;
+}
+
 function JEI_NativeIndexStep(_j) {
     var _read = _j.nativeRead;
     if (is_struct(_read)) {
-        if (is_undefined(_read.entry)) {
-            var _base = _j.extension;
-            if (!JEI_CacheHashStep(_base)) return;
-            var _record = variable_struct_get(_base.manifest.bases, _base.nativeSignature);
-            if (!is_array(_record) || _record[1]!=_base.firstItem || _record[2]!=_base.firstRecipe || _record[3]!=_base.firstNPC) {
-                _j.nativeRead = undefined; _j.extension = undefined; _j.stage = 0; return;
-            }
-            _read.entry = variable_struct_get(_base.manifest.sets, _record[0]);
-            _read.searchBase = _base.nativeSignature;
-            _base.previousKeys = _record[4];
-            _base.manifest = undefined; _base.hashJob = undefined;
-            return;
-        }
+        if (is_undefined(_read.entry)) { JEI_SelectBase(_j, _read); return; }
+        var _field = _read.fields[_read.at];
+        var _skip = is_struct(_j.extension) && _j.extension.rebuildSources &&
+            (_field == "acquisitions" || _field == "sourceLabels" || _field == "sourceRows" || _field == "development");
         var _part = _read.blocks[_read.entry[_read.at]];
-        var _value = JEI_NativeIndexPart(_read.file, _read.offset, _part, _read.blocks);
+        var _value = _skip ? {} : JEI_NativeIndexPart(_read.file, _read.offset, _part, _read.blocks);
         if (is_undefined(_value)) { _j.nativeRead = undefined; _j.extension = undefined; _j.stage = 0; return; }
-        variable_struct_set(_read.data, _read.fields[_read.at], _value);
+        variable_struct_set(_read.data, _field, _value);
         _read.at++;
         if (_read.at == array_length(_read.fields)) {
             if (!JEI_BindNativeIndex(_j, _read.data)) { _j.extension = undefined; _j.stage = 0; }
             else {
-                _j.work.searchBase = _read.searchBase;
+                // Reuse search blocks only for the exact localized DB, even
+                // when its structural plan can be used with other text.
+                _j.work.searchBase = _read.translated ? _j.extension.nativeSignature : _read.searchBase;
                 if (is_struct(_read.searchPlans) && !is_undefined(_read.searchBase)) {
                     var _part=variable_struct_get(_read.searchPlans,_read.searchBase);
-                    if (is_array(_part)) _j.plan={file:_read.file,offset:_read.offset,part:_part};
+                    if (is_array(_part)) _j.plan={file:_read.file,offset:_read.offset,part:_part,translated:_read.translated};
                 }
             }
             _j.nativeRead = undefined;

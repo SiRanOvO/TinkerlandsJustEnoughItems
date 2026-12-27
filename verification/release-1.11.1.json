@@ -1,0 +1,36 @@
+{
+  "version": "1.11.1",
+  "steam_build_id": "27515571",
+  "package_sha256": "3a0e610f3e4b18372e9fd4f68c741d2a61ba52841cf271dbdd52f4dc4a9c15f3",
+  "passed": 883,
+  "checks": {
+    "engine-tests": 231,
+    "input-tests": 68,
+    "search-tests": 76,
+    "search-tests-official": 76,
+    "ime-tests": 8,
+    "font-state-tests": 3,
+    "cache-tests": 56,
+    "performance-probe": 107,
+    "ui-preview": 4,
+    "world-ui": 32,
+    "world-ui-saved": 33,
+    "settings-session": 24,
+    "native-index-tests": 13,
+    "extension-tests": 85,
+    "catalog-interactions": 67
+  },
+  "tested_languages": [
+    "english",
+    "spanish",
+    "french",
+    "german",
+    "portuguese",
+    "japanese",
+    "korean",
+    "chinese_traditional",
+    "chinese_simplified",
+    "russian"
+  ],
+  "scope": "Isolated Windows single-player checks with six other mods, including catalog equivalence, translation updates, new recipes, cache recovery and copied saves. Official Chinese search was checked without the translation mod. Input tests use replayed events."
+}

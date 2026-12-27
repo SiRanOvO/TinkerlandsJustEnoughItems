@@ -6,20 +6,53 @@ from pathlib import Path
 VIRTUAL_BASE = 1_000_000_000  # JEI_VirtualBase, before the blueprint range
 
 
-def collect(directory):
-    result = {}
+def observations(directory):
     for path in sorted(directory.glob('**/extension-signatures*.log')):
         report = json.loads(path.with_suffix('.json').read_text(encoding='utf-8'))
         if not (report['complete'] and report['exit_code'] == 0 and not report['failures']
                 and report['original_game_mods_saves_unchanged']):
             raise ValueError(f'Incomplete export: {path}')
         for line in path.read_text(encoding='utf-8-sig').splitlines():
-            if line.startswith('JEIQ_BASE '):
-                base, signature, *counts = json.loads(line[10:])
-                result.setdefault(base, {})[signature] = [int(n) for n in counts]
+            kind, _, record = line.partition(' ')
+            if kind in ('JEIQ_BASE', 'JEIQ_PROJECTIONS'):
+                yield kind, json.loads(record)
+
+
+def collect(directory):
+    result = {}
+    for kind, row in observations(directory):
+        if kind == 'JEIQ_BASE':
+            base, signature, *counts = row
+            result.setdefault(base, {})[signature] = [int(n) for n in counts]
     if not result:
         raise ValueError('No verified JEIQ_BASE observations')
     return result
+
+
+def collect_projections(directory):
+    result = {}
+    for kind, row in observations(directory):
+        if kind == 'JEIQ_PROJECTIONS':
+            base, relations, recipes = row
+            if result.setdefault(base, [relations, recipes]) != [relations, recipes]:
+                raise ValueError(f'Conflicting projections for {base}')
+    if not result:
+        raise ValueError('No verified projections')
+    return result
+
+
+def attach_projections(directory, manifest):
+    path = directory / 'translation-bases.json'
+    if not path.exists():
+        return
+    relations, recipes = {}, {}
+    for base, (relation_key, recipe_key) in json.loads(path.read_text(encoding='utf8')).items():
+        if base not in manifest['bases']:
+            raise ValueError(f'Unknown translation base {base}')
+        for lookup, key in ((relations, relation_key), (recipes, recipe_key)):
+            if lookup.setdefault(key, base) != base:
+                raise ValueError(f'Ambiguous translation projection {key}')
+    manifest.update(relations=relations, recipes=recipes)
 
 
 def template_keys(read, signature, first, recipes):
@@ -77,7 +110,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('reports', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--projections', action='store_true', help='Collect verified translation projections')
     args = parser.parse_args()
-    result = collect(args.reports)
+    result = collect_projections(args.reports) if args.projections else collect(args.reports)
     args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + '\n', encoding='utf8')
     print('Exported', len(result), 'base signatures')

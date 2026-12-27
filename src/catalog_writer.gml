@@ -1,8 +1,12 @@
-// Store verified ordinal maps before replacing their entries with live row references.
-// Added items or providers can reorder recipes, so only unchanged indexes qualify.
-function JEI_SaveNativeLinks(_data) {
-    return {byItem:json_stringify(_data.byItem), byUses:json_stringify(_data.byUses),
-        acquisitions:json_stringify(_data.acquisitions), rows:_data.sourceRows};
+// The extension has already moved acquisition buckets to the current item IDs.
+// Recipes can still move when crafting or static providers insert new rows.
+function JEI_SaveNativeLinks(_data, _sameRecipes) {
+    var _links = {acquisitions:json_stringify(_data.acquisitions), rows:_data.sourceRows};
+    if (_sameRecipes) {
+        _links.byItem = json_stringify(_data.byItem);
+        _links.byUses = json_stringify(_data.byUses);
+    }
+    return _links;
 }
 
 function JEI_WriteCachePacket(_io, _last, _data) {
@@ -30,9 +34,9 @@ function JEI_CacheWriteStep(_w, _io) {
         }
         var _field = _io.fields[_io.field], _key = _field[0];
         var _links = variable_struct_get(_w, "cacheLinks");
-        var _compiled = is_struct(_links);
+        var _compiled = is_struct(_links) && variable_struct_exists(_links, _key);
         var _value = JEI_CacheValue(_w, _key);
-        if (_compiled && _field[1] == 2 && variable_struct_exists(_links, _key)) {
+        if (_compiled) {
             // Sources are shared. Emit the records first so each subsequent
             // ordinal is valid as soon as its packet reaches the disk reader.
             if (_key == "acquisitions" && _io.sourceCount < array_length(_links.rows)) {
@@ -47,9 +51,12 @@ function JEI_CacheWriteStep(_w, _io) {
         }
         if (_io.at == 0 && _field[1] == 2) _io.keys = variable_struct_get_names(_value);
         var _length = _field[1] == 1 ? array_length(_value) : (_field[1] == 2 ? array_length(_io.keys) : 1);
-        var _end = min(_length, _io.at + _field[2]); var _data = _value;
+        // A compiled source list contains only numbers. Raw sources keep the
+        // smaller batch size while they are classified and serialized.
+        var _limit = _compiled && _key == "acquisitions" ? 64 : _field[2];
+        var _end = min(_length, _io.at + _limit); var _data = _value;
         if (_field[1] == 1) { _data = []; array_copy(_data,0,_value,_io.at,_end - _io.at); }
-        if (!_compiled && _field[0] == "allRecipes") {
+        if (_key == "allRecipes" && !(is_struct(_links) && variable_struct_exists(_links,"byItem"))) {
             for (var _i = _io.at; _i < _end; _i++) {
                 var _key = JEI_CacheRecipeKey(_value[_i]);
                 if (variable_struct_exists(_io.ordinals, _key)) throw "Duplicate cached recipe identity";
