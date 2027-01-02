@@ -28,7 +28,7 @@ function JEI_OtherModalOpen(_allowCooking = false) {
 function JEI_Update() {
     var _s = JEI_State();
     _s.paintLayout = undefined;
-    _s.nativeSlotShortcut = "";
+    _s.nativeSlotShortcut = undefined;
     if (!variable_global_exists("__JEI_StorageDrawRegistered")) {
         variable_global_set("__JEI_StorageDrawRegistered", true);
         JEI_PrioritizeStorageInput();
@@ -50,7 +50,7 @@ function JEI_Update() {
     if (_world && !_inventory && !_s.pauseOwned && !_s.captureLeft && !_s.captureRight) {
         // No pause or gesture to hand back. Modal state cannot affect a closed panel.
         JEI_BackgroundCatalog(_s, 2500);
-        JEI_SyncInventory(_s, false);
+        if (_s.inventoryWasOpen) JEI_SyncInventory(_s, false);
         _s.frameCapture = false;
         JEI_SyncGuard(_s, false);
         return;
@@ -60,13 +60,14 @@ function JEI_Update() {
     var _codex = _world && instance_exists(objGUICodexController);
     JEI_UpdatePause(_s, _inventory, _world, _modal || _cooking, _codex);
     if (!_world) {
-        JEI_SyncInventory(_s, false);
+        if (_s.inventoryWasOpen) JEI_SyncInventory(_s, false);
         _s.cheat = false;
         JEI_ResetCapture(_s); JEI_SyncGuard(_s, false);
         if (JEI_CubeFingerprint() > 0) {
-            // The menu remains alive briefly during world loading; do not pace that transition.
-            var _titleWarmup = instance_exists(objMenuMain) && !instance_exists(objWorldController) && !instance_exists(objTransition);
-            JEI_BackgroundCatalog(_s, !_s.catalogReady ? 28000 : 8000, _titleWarmup);
+            // The title fade is interactive too. World generation has its own controller.
+            var _titleWarmup = instance_exists(objMenuMain) && !instance_exists(objWorldController);
+            // Leave room for the menu's own callbacks and late registrations.
+            JEI_BackgroundCatalog(_s, _titleWarmup ? 4500 : (!_s.catalogReady ? 28000 : 8000), _titleWarmup);
         }
         if (_s.catalogReady) JEI_SearchNamesTick(_s, 1200, false);
         return;
@@ -80,14 +81,14 @@ function JEI_Update() {
     if (_modal || _codex || instance_exists(objGUITextInput) && !JEI_SearchInputExists(_s)) {
         JEI_ClosePanel(_s); JEI_ResetCapture(_s); JEI_SyncGuard(_s, false); return;
     }
-    if (_s.catalogReady && _s.open && is_struct(_s.pendingCatalogShortcut)) {
+    if (_s.catalogReady && _inventory && is_struct(_s.pendingCatalogShortcut)) {
         var _pending = _s.pendingCatalogShortcut;
         _s.pendingCatalogShortcut = undefined;
         JEI_Select(_s, _pending.item, _pending.mode);
     }
     if (!_inventory && !_s.captureLeft && !_s.captureRight) { _s.frameCapture = false; JEI_SyncGuard(_s, false); return; }
     if (_s.open && !_s.pauseOwned && !ModInstance.Exists(_s.backdrop)) JEI_CreateBackdrop(_s);
-    if (_s.open && !ModInstance.Exists(_s.nativeSlotObserver)) {
+    if (_inventory && !ModInstance.Exists(_s.nativeSlotObserver)) {
         var _hud = instance_find(objGUIIngameController, 0);
         var _observer = ModInstance.Create("jei_native_slot_observer", undefined, undefined, undefined, "JEI_ResolveNativeSlotShortcut", "");
         // Run just after the native HUD populates the hover queue, before Draw GUI End drains it.
@@ -95,6 +96,12 @@ function JEI_Update() {
         _s.nativeSlotObserver = _observer;
     }
     var _input = JEI_ReadInput(_s);
+    if (!JEI_PanelVisible(_s) && array_length(_input.pressed) == 0 && !_s.captureLeft && !_s.captureRight &&
+        !(_s.pauseOwned && JEI_InventoryPressed())) {
+        _s.frameCapture = false;
+        JEI_SyncGuard(_s, false);
+        return;
+    }
     var _gw = display_get_gui_width(); var _gh = display_get_gui_height();
     var _l = JEI_Layout(_s, _gw, _gh);
     JEI_UpdateIngredientPicker(_s, _l, _input);
@@ -106,9 +113,9 @@ function JEI_Update() {
         // Capture any pointer gesture started in settings before a key closes it.
         if (_s.configOpen && _s.binding == "" && _inventoryClose) _capturedOnClose = JEI_CaptureGameplay(_s, _input, _l);
         JEI_Keyboard(_s, _input, _l);
-        if (_s.open && _layoutMayChange) _l = JEI_Layout(_s, _gw, _gh);
+        if (JEI_PanelVisible(_s) && _layoutMayChange) _l = JEI_Layout(_s, _gw, _gh);
     }
-    if (!_s.open && !_capturedOnClose && !_s.captureLeft && !_s.captureRight) { _s.frameCapture = false; JEI_SyncGuard(_s, false); return; }
+    if (!JEI_PanelVisible(_s) && !_capturedOnClose && !_s.captureLeft && !_s.captureRight) { _s.frameCapture = false; JEI_SyncGuard(_s, false); return; }
     if (!_capturedOnClose) JEI_CaptureGameplay(_s, _input, _l);
     if ((_storagePopup || JEI_StoragePopupOnTop(_s) || JEI_CookingPopupOnTop(_s)) && _input.focused) {
         JEI_BlockPointerGameplay();
@@ -119,7 +126,7 @@ function JEI_Update() {
     JEI_UpdatePointer(_s, _input, _gw, _gh, _l);
     // Share geometry only with this frame's draw. Controller changes, drag,
     // wheel and selection gestures may all change the frame after hit-testing.
-    if (_s.open && !_cooking && !variable_global_exists("__TinkerlandsStorageAPI") &&
+    if (JEI_PanelVisible(_s) && !_cooking && !JEI_StoragePanelOpen() &&
         !_input.leftPressed && !_input.rightPressed && !_input.leftDown && _input.wheel == 0 &&
         _s.ingredientHold == _held && !_layoutMayChange) {
         _s.paintLayout = _l;
@@ -210,7 +217,7 @@ OnModDrawEnd(function() {
 
 OnModDrawGUIEnd(function() {
     var _s = JEI_State();
-    if (_s.open && JEI_WorldReady()) {
+    if (JEI_PanelVisible(_s) && JEI_WorldReady()) {
         var _fn = JEI_Runtime().inventoryOpen;
         if (!_fn()) {
             JEI_SyncInventory(_s, false);

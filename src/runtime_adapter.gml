@@ -15,7 +15,7 @@ function JEI_Runtime() {
             pause: JEI_NativeFunction("instance_pause_all"),
             hover: JEI_NativeFunction("container_get_global_hover_item"),
             language: JEI_NativeFunction("lang"), textWidth: JEI_DefaultTextWidth,
-            textScale: JEI_NativeFunction("draw_get_text_scale"),
+            textScale: JEI_NativeFunction("draw_get_text_scale"), scribble: JEI_NativeFunction("scribble"),
             drawBlueprintBadge: JEI_NativeFunction("draw_sprite_ext_blueprint"),
             ensureFont: JEI_NativeFunction("font_ttf_ensure"), panelText: JEI_NativeFunction("draw_text_gui_n"), textAlign: JEI_NativeFunction("draw_set_align")});
     }
@@ -26,7 +26,7 @@ function JEI_DefaultCopyText(_value) { clipboard_set_text(_value); }
 
 function JEI_DefaultTextWidth(_text) {
     // Dynamic native font names are not Scribble registration keys.
-    var _scribble = JEI_NativeFunction("scribble");
+    var _scribble = JEI_Runtime().scribble;
     var _element = _scribble(_text);
     var _fonts = variable_global_get("__FONTS");
     _element.starting_format(_fonts.normalString, c_white);
@@ -81,14 +81,14 @@ function JEI_ItemFromNativeMap(_item) {
 
 function JEI_ResolveNativeSlotShortcut() {
     var _s = JEI_State();
-    var _mode = _s.nativeSlotShortcut;
-    if (_mode == "") return;
-    _s.nativeSlotShortcut = "";
+    var _shortcut = _s.nativeSlotShortcut;
+    if (is_undefined(_shortcut)) return;
+    _s.nativeSlotShortcut = undefined;
     // The native HUD supplies the bag, equipment and hotbar hover here, not in the container Step API.
     var _queue = variable_global_get("__CONTAINER_SURFACE_ITEM_QUEUE");
     if (!is_struct(_queue)) return;
     var _item = JEI_ItemFromNativeMap(variable_struct_get(_queue, "itemMap"));
-    if (_item >= 0) JEI_OpenShortcut(_s, _item, _mode);
+    if (_item >= 0) JEI_OpenShortcut(_s, _item, _shortcut.mode, _shortcut.origin);
 }
 
 function JEI_UpdatePause(_s, _inventory, _world, _otherModal, _codex = false) {

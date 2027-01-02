@@ -128,7 +128,8 @@ function JEI_BlockEditingKeys() {
 
 function JEI_ConsumeKey(_key) { keyboard_clear(_key); JEI_BlockEditingKeys(); }
 
-function JEI_OpenShortcut(_s, _item, _mode) {
+function JEI_OpenShortcut(_s, _item, _mode, _origin = undefined) {
+    _s.lookupOrigin = _origin;
     if (!_s.catalogReady && is_struct(_s.catalogJob)) _s.pendingCatalogShortcut = {item:_item, mode:_mode};
     else JEI_Select(_s, _item, _mode);
     JEI_ConsumeKey(_mode == "uses" ? _s.settings.bindings.uses.key : _s.settings.bindings.recipes.key);
@@ -263,12 +264,14 @@ function JEI_Keyboard(_s, _input, _l) {
         } else JEI_BlockEditingKeys();
         return;
     }
+    if (_s.detailOpen && JEI_KeyPressed(_input, vk_escape)) {
+        _s.detailOpen = false;
+        _s.dragTarget = "";
+        _s.ingredientPicker = undefined;
+        JEI_ConsumeKey(vk_escape);
+        return;
+    }
     if (_l.storageModal || (_l.cookingModal && _s.detailOpen)) {
-        if (JEI_KeyPressed(_input, vk_escape)) {
-            _s.detailOpen = false;
-            JEI_ConsumeKey(vk_escape);
-            return;
-        }
         JEI_BlockEditingKeys();
         keyboard_clear(vk_tab);
         keyboard_clear(vk_enter);
@@ -280,14 +283,12 @@ function JEI_Keyboard(_s, _input, _l) {
         JEI_SaveSettings(_s);
         JEI_ConsumeKey(_s.settings.bindings.overlay.key); return;
     }
-    if (_s.open && JEI_KeyPressed(_input, vk_escape) && _s.detailOpen) { _s.detailOpen = false; JEI_ConsumeKey(vk_escape); return; }
     if (!_l.storageModal && !_l.cookingModal && _s.pauseOwned && (JEI_KeyPressed(_input, vk_escape) || JEI_InventoryPressed())) {
         if (JEI_KeyPressed(_input, vk_escape)) keyboard_clear(vk_escape);
         JEI_CloseInventory(_s);
         return;
     }
-    if (!_s.open) return;
-    if (JEI_KeyAction(_s, "search", _input)) {
+    if (_s.open && JEI_KeyAction(_s, "search", _input)) {
         JEI_ConsumeKey(_s.settings.bindings.search.key); JEI_StartSearch(_s); return;
     }
     if (variable_global_exists("__TinkerlandsStorageAPI")) {
@@ -297,6 +298,7 @@ function JEI_Keyboard(_s, _input, _l) {
     var _recipeKey = JEI_KeyAction(_s, "recipes", _input);
     var _uses = JEI_KeyAction(_s, "uses", _input);
     var _hover = JEI_GridItem(_s, _l, _input.x, _input.y);
+    var _origin = undefined;
     if (_s.detailOpen && JEI_Hit(_l.popup, _input.x, _input.y)) {
         _hover = -1;
         if (is_undefined(_l.recipeViewport) || JEI_Hit(_l.recipeViewport, _input.x, _input.y)) {
@@ -305,20 +307,23 @@ function JEI_Keyboard(_s, _input, _l) {
             if ((_recipeKey || _uses) && _l.variants > 0 && JEI_Hit(_l.stationSlot, _input.x, _input.y))
                 _hover = _l.stationItem;
         }
+        _origin = _s.lookupOrigin;
     }
     if ((_recipeKey || _uses) && _hover < 0 && !JEI_UICaptureArea(_s, _l, _input.x, _input.y)) {
+        _origin = [_input.x / _l.gw, _input.y / _l.gh];
         _hover = JEI_StorageHoveredItem(_input.x, _input.y);
         if (_hover < 0) {
             var _fn = JEI_Runtime().hoveredItem; _hover = _fn();
-            if (_hover < 0) _s.nativeSlotShortcut = _uses ? "uses" : "recipes";
+            if (_hover < 0) _s.nativeSlotShortcut = {mode:_uses ? "uses" : "recipes", origin:_origin};
         }
     }
     if (_hover >= 0 && (_recipeKey || _uses)) {
-        JEI_OpenShortcut(_s, _hover, _uses ? "uses" : "recipes");
+        JEI_OpenShortcut(_s, _hover, _uses ? "uses" : "recipes", _origin);
     } else if (JEI_KeyAction(_s, "previous", _input) || JEI_KeyAction(_s, "next", _input)) {
         var _prev = JEI_KeyAction(_s, "previous", _input); var _delta = _prev ? -1 : 1;
         if (_s.detailOpen && JEI_Hit(_l.popup, _input.x, _input.y)) JEI_ChangeDetailPage(_s, _l, _delta);
-        else _s.page = JEI_PageIndex(_s.page, _delta, _l.pages);
+        else if (_s.open) _s.page = JEI_PageIndex(_s.page, _delta, _l.pages);
+        else return;
         JEI_ConsumeKey(_prev ? _s.settings.bindings.previous.key : _s.settings.bindings.next.key);
     } else if (_s.developer && _s.detailOpen && _l.variants > 0 && JEI_Hit(_l.popup, _input.x, _input.y) &&
         JEI_KeyAction(_s, "copy_recipe", _input)) {

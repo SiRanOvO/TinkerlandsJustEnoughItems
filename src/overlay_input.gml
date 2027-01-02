@@ -1,15 +1,18 @@
+// "open" tracks the sidebar. A native slot shortcut can open just the detail.
+function JEI_PanelVisible(_s) { return _s.open || _s.detailOpen; }
+
 function JEI_UICaptureArea(_s, _l, _x, _y) {
-    if (!_s.open) return false;
+    if (!JEI_PanelVisible(_s)) return false;
     var _picker = _s.ingredientPicker;
     if (is_struct(_picker) && _l.variants > 0 && _picker.recipe == _l.recipe && JEI_Hit(_picker.rect, _x, _y)) return true;
     // Keep native HUD controls available outside the settings panel.
     if (_s.configOpen && JEI_Hit(_l.popup, _x, _y)) return true;
     if (!_s.configOpen && _s.detailOpen && JEI_Hit(_l.popup, _x, _y)) return true;
-    return JEI_Hit(_l.sidebar, _x, _y) && !JEI_CatalogExcludedPoint(_l, _x, _y);
+    return _s.open && JEI_Hit(_l.sidebar, _x, _y) && !JEI_CatalogExcludedPoint(_l, _x, _y);
 }
 
 function JEI_GridItem(_s, _l, _x, _y) {
-    if (!JEI_Hit(_l.grid, _x, _y)) return -1;
+    if (!_s.open || !JEI_Hit(_l.grid, _x, _y)) return -1;
     if (!is_undefined(_l.catalogSlots)) {
         var _map = _l.catalogExclusionMap;
         var _index = floor((_y - _map.top) / _l.slot) * _l.cols + floor((_x - _l.grid[0]) / _l.slot);
@@ -131,6 +134,7 @@ function JEI_ClosePanel(_s) {
     if (_s.searchFocused) JEI_StopSearch(_s);
     _s.open = false;
     _s.pendingCatalogShortcut = undefined;
+    _s.lookupOrigin = undefined;
     _s.detailOpen = false;
     _s.ingredientPicker = undefined;
     JEI_CloseConfig(_s);
@@ -162,7 +166,7 @@ function JEI_ScrollSources(_s, _l, _delta) {
 function JEI_Frame(_s, _input, _gw, _gh, _l = undefined) {
     _s.paintLayout = undefined;
     var _action = {capture: false, search: false, give: -1, amount: 0, transfer: false, ingredientPicked: false};
-    if (!_s.open) return _action;
+    if (!JEI_PanelVisible(_s)) return _action;
     if (is_undefined(_l)) _l = JEI_Layout(_s, _gw, _gh);
     _s.pointerX = _input.x; _s.pointerY = _input.y; _s.hover = -1;
     if (!_input.focused || !_s.configOpen || !_input.leftDown) _s.configScrollDrag = undefined;
@@ -188,9 +192,9 @@ function JEI_Frame(_s, _input, _gw, _gh, _l = undefined) {
         _action.capture = true;
         if (!_input.leftDown) { _s.dragTarget = ""; return _action; }
         _s.positioned = true;
-        var _minX = _l.w + 8 * _l.z;
-        _s.x = clamp(_input.x - _s.offsetX, _minX, _gw - (_l.popup[2] - _l.popup[0]) - 8 * _l.z);
-        _s.y = clamp(_input.y - _s.offsetY, _l.minY, _gh - (_l.popup[3] - _l.popup[1]) - 8 * _l.z);
+        _s.lookupOrigin = undefined;
+        _s.x = clamp(_input.x - _s.offsetX, _l.minX, _l.maxX);
+        _s.y = clamp(_input.y - _s.offsetY, _l.minY, _l.maxY);
         return _action;
     }
     if (_s.configOpen) {
@@ -209,6 +213,7 @@ function JEI_Frame(_s, _input, _gw, _gh, _l = undefined) {
         if (!_action.capture) return _action;
     }
     var _insideDetail = _s.detailOpen && JEI_Hit(_l.popup, _input.x, _input.y);
+    if (!_s.open && !_insideDetail) return _action;
     var _insideContent = _insideDetail && (is_undefined(_l.recipeViewport) || JEI_Hit(_l.recipeViewport, _input.x, _input.y));
     if (_input.leftPressed || _input.rightPressed) {
         if (_s.searchFocused && !JEI_Hit(_l.search, _input.x, _input.y)) JEI_StopSearch(_s);
@@ -226,6 +231,7 @@ function JEI_Frame(_s, _input, _gw, _gh, _l = undefined) {
             _s.page = JEI_PageIndex(_s.page, _input.wheel, _l.pages);
     }
     var _gridItem = _insideDetail ? -1 : JEI_GridItem(_s, _l, _input.x, _input.y);
+    if (_gridItem >= 0 && (_input.leftPressed || _input.rightPressed)) _s.lookupOrigin = undefined;
     var _material = _insideContent ? JEI_MaterialItem(_s, _l, _input.x, _input.y) : -1;
     _s.hover = max(_gridItem, _material);
     if (JEI_Hit(_l.search, _input.x, _input.y)) {

@@ -107,13 +107,13 @@ function JEI_StorageOrderRecipes(_recipes) {
     return array_concat(_first, _rest);
 }
 
-function JEI_StoragePanelOpen(_s) {
+function JEI_StoragePanelOpen() {
     // The current Storage API has no open-panel query. Read the candidate's
     // panel visibility without changing its lifecycle, searches, or quantity.
-    if (!_s.open || !variable_global_exists("__StoragePreview")) return false;
+    if (!variable_global_exists("__StoragePreview")) return false;
     var _storage = variable_global_get("__StoragePreview");
     return _storage.open;
 }
 
-function JEI_StorageDetailModal(_s) { return _s.detailOpen && JEI_StoragePanelOpen(_s); }
-function JEI_StoragePopupOnTop(_s) { return (_s.configOpen || _s.detailOpen) && JEI_StoragePanelOpen(_s); }
+function JEI_StorageDetailModal(_s) { return _s.detailOpen && JEI_StoragePanelOpen(); }
+function JEI_StoragePopupOnTop(_s) { return (_s.configOpen || _s.detailOpen) && JEI_StoragePanelOpen(); }

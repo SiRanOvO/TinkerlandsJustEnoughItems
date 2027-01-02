@@ -6,7 +6,7 @@ Consulte itens, receitas, usos e formas de obtenção no inventário de Tinkerla
 
 ## Instalação
 
-Baixe `Just_Enough_Items_1.11.1.zip` em [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest). Coloque o ZIP sem extrair na pasta `mods` do jogo e reinicie. Ao atualizar, remova o ZIP anterior do JEI.
+Baixe `Just_Enough_Items_1.12.1.zip` em [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest). Coloque o ZIP sem extrair na pasta `mods` do jogo e reinicie. Ao atualizar, remova o ZIP anterior do JEI.
 
 A interface do mod está disponível em chinês simplificado e inglês. Os nomes dos itens e das estações seguem o idioma do jogo.
 
@@ -19,7 +19,7 @@ O JEI funciona sozinho. Com uma versão compatível do Storage, os itens, as rec
 | Ver receitas ou formas de obtenção | Clique com o botão esquerdo em um item da lista ou passe o cursor e pressione `R`. |
 | Ver usos | Clique com o botão direito em um item da lista ou passe o cursor e pressione `U`. |
 | Buscar e trocar de página | `Ctrl+F` ativa a busca. Use a roda do mouse, as setas ou `Page Up` / `Page Down` para trocar de página. |
-| Mostrar ou ocultar a lista | Pressione `Ctrl+O` com o inventário aberto. O mod salva a escolha. |
+| Mostrar ou ocultar a lista | Pressione `Ctrl+O` com o inventário aberto. O mod salva a escolha. Com a lista oculta, passe o cursor sobre o item e pressione `R` ou `U`. |
 | Fechar detalhes ou abrir configurações | Pressione `Esc` para fechar os detalhes. Clique no ícone de ferramenta ao lado da busca para abrir as configurações. |
 
 Pressione `Esc` para fechar as configurações sem fechar o inventário. Você também pode clicar direto no campo de busca para digitar ou em um item à esquerda para ver as receitas ou os usos dele. O JEI salva a configuração do modo de desenvolvedor. O modo de trapaça é desativado sempre que você entra em um mundo.

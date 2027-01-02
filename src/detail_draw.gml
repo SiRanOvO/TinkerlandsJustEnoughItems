@@ -8,21 +8,22 @@ function JEI_StationItem(_recipe) {
 
 function JEI_DrawSourceRows(_s, _l, _ink, _muted) {
     var _z = _l.z;
+    var _v = _l.lineScale;
     var _primary = _l.variants == 0;
-    var _groupScale = (_primary ? 2.05 : 1.85) * _z * _s.settings.font;
+    var _groupScale = (_primary ? 2.05 : 1.85) * _v * _s.settings.font;
     for (var _i = 0; _i < array_length(_l.sourceGroups); _i++) {
         var _group = _l.sourceGroups[_i]; var _gr = _group.rect;
         var _arrow = asset_get_index(_group.expanded ? "sprGUIIngameArrowDown" : "sprGUIIngameArrowRight");
         var _hover = JEI_Hit(_gr, _s.pointerX, _s.pointerY);
         if (_hover) JEI_Fill(_gr, make_color_rgb(117, 99, 139), 0.36);
-        JEI_SpriteIcon(_arrow, _gr[0] + 16 * _z, _gr[1] + 24 * _z, 15 * _z);
-        JEI_UILabel(_gr[0] + 33 * _z, _gr[1] + 24 * _z, JEI_Text(_group.kind), _groupScale, 4, _primary || _hover ? _ink : _muted);
+        JEI_SpriteIcon(_arrow, _gr[0] + 16 * _z, _gr[1] + 24 * _v, 15 * _v);
+        JEI_UILabel(_gr[0] + 33 * _z, _gr[1] + 24 * _v, JEI_Text(_group.kind), _groupScale, 4, _primary || _hover ? _ink : _muted);
     }
-    var _sourceScale = JEI_ReadingScale(2.1 * _z * _s.settings.font);
-    var _chanceScale = JEI_ReadingScale(1.7 * _z * _s.settings.font);
+    var _sourceScale = JEI_ReadingScale(2.1 * _v * _s.settings.font);
+    var _chanceScale = JEI_ReadingScale(1.7 * _v * _s.settings.font);
     for (var _i = 0; _i < array_length(_l.sourceSlots); _i++) {
         var _entry = _l.sourceSlots[_i]; var _source = _entry.source; var _sr = _entry.rect;
-        JEI_SpriteIcon(_source.sprite, _sr[0] + 43 * _z, _sr[1] + 25 * _z, 34 * _z);
+        JEI_SpriteIcon(_source.sprite, _sr[0] + 43 * _z, _sr[1] + 25 * _v, 34 * _z);
         var _nameX = _sr[0] + 66 * _z;
         var _sourceWidth = _sr[2] - _nameX - 12 * _z;
         var _nameFont = variable_struct_exists(_source, "uiLabel") ? JEI_UIFont(_source.name) : "";
@@ -39,11 +40,11 @@ function JEI_DrawSourceRows(_s, _l, _ink, _muted) {
             var _gap = 18 * _z;
             _sourceWidth -= _chanceWidth + _gap;
             var _chanceX = _nameX + min(_nameWidth, _sourceWidth) + _gap;
-            JEI_PanelLabel(_chanceX, _sr[1] + 25 * _z, _chance, _chanceScale, 4, _primary ? _ink : _muted, _chanceFont);
+            JEI_PanelLabel(_chanceX, _sr[1] + 25 * _v, _chance, _chanceScale, 4, _primary ? _ink : _muted, _chanceFont);
         }
         if (_nameWidth <= _sourceWidth)
-            JEI_PanelLabel(_nameX, _sr[1] + 25 * _z, _source.name, _sourceScale, 4, _ink, _nameFont);
-        else JEI_PanelText(_nameX, _sr[1] + 15 * _z, _source.name, _sourceScale, _sourceWidth, 2, 4, _ink, _nameFont);
+            JEI_PanelLabel(_nameX, _sr[1] + 25 * _v, _source.name, _sourceScale, 4, _ink, _nameFont);
+        else JEI_PanelText(_nameX, _sr[1] + 15 * _v, _source.name, _sourceScale, _sourceWidth, 2, 4, _ink, _nameFont);
         if (JEI_Hit(_sr, _s.pointerX, _s.pointerY) &&
             (is_undefined(_l.recipeViewport) || JEI_Hit(_l.recipeViewport, _s.pointerX, _s.pointerY))) _l.hoverSource = _source;
     }
@@ -68,12 +69,12 @@ function JEI_DrawRecipe(_s, _l, _ink, _muted) {
         var _tags = _l.tagLayout;
         for (var _i = 0; _i < array_length(_tags.lines); _i++) {
             var _line = _tags.lines[_i];
-            JEI_UILabel(_x, _l.notesY + (16 + 24 * _i) * _z, _line, _tags.scale, 4, _muted);
+            JEI_UILabel(_x, _l.notesY + (16 + 24 * _i) * _l.lineScale, _line, _tags.scale, 4, _muted);
         }
         if (!is_undefined(_l.descriptionRect)) {
             var _desc = _l.descriptionLayout; var _dr = _l.descriptionRect;
             for (var _i = 0; _i < array_length(_desc.lines); _i++)
-                JEI_PanelLabel(_dr[0], _dr[1] + (12 + 23 * _i) * _z, _desc.lines[_i], _desc.scale, 4, _muted, _desc.font);
+                JEI_PanelLabel(_dr[0], _dr[1] + (12 + 23 * _i) * _l.lineScale, _desc.lines[_i], _desc.scale, 4, _muted, _desc.font);
         }
     }
     if ((_l.storageModal || _l.cookingTransfer) && _l.transfer[2] > 0) JEI_DrawRecipeTransfer(_s, _l, _ink);
@@ -104,6 +105,7 @@ function JEI_DrawRecipeTransfer(_s, _l, _ink) {
 function JEI_DrawRecipeContent(_s, _l, _ink, _muted) {
     var _z = _l.z; var _x = _l.popup[0]; var _y = _l.popup[1];
     var _has = _l.variants > 0;
+    var _v = _l.lineScale;
     var _uses = _s.viewMode == "uses";
     var _ry = _has ? _l.recipeY : _y;
     if (_has) {
@@ -111,19 +113,19 @@ function JEI_DrawRecipeContent(_s, _l, _ink, _muted) {
         if (JEI_Hit(_r, _s.pointerX, _s.pointerY)) JEI_Fill(_r, make_color_rgb(117, 99, 139), 0.36);
         var _stationX = _l.stationSlot[0];
         if (_l.stationItem >= 0) {
-            JEI_Icon(_l.stationItem, _stationX + 17 * _z, _ry + 103 * _z, 34 * _z);
+            JEI_Icon(_l.stationItem, _stationX + 17 * _z, _ry + 103 * _v, 34 * _z);
             _stationX += 41 * _z;
         }
-        var _size = 2.12 * _z * _s.settings.font;
-        JEI_PanelLabel(_stationX, _ry + 103 * _z, _l.stationName, _size, 4, _ink);
+        var _size = 2.12 * _v * _s.settings.font;
+        JEI_PanelLabel(_stationX, _ry + 103 * _v, _l.stationName, _size, 4, _ink);
     } else {
         if (!_uses && array_length(JEI_Acquisitions(_s, _s.selected)) > 0) {
-            JEI_UILabel(_x + 25 * _z, _y + 103 * _z, JEI_Text("acquisition"), 2.25 * _z * _s.settings.font, 4, _ink);
+            JEI_UILabel(_x + 25 * _z, _y + 103 * _v, JEI_Text("acquisition"), 2.25 * _v * _s.settings.font, 4, _ink);
         }
     }
     if (_l.variants > 1) {
         var _pageText = string(_s.variant + 1) + " / " + string(_l.variants);
-        JEI_PanelLabel(_x + 564 * _z, _ry + 103 * _z, _pageText, 1.5 * _z, 5, _ink);
+        JEI_PanelLabel(_x + 564 * _z, _ry + 103 * _v, _pageText, 1.5 * _z, 5, _ink);
         JEI_Arrow(_l.recipePrevious, -1, true, _s, _z);
         JEI_Arrow(_l.recipeNext, 1, true, _s, _z);
     }
@@ -131,7 +133,7 @@ function JEI_DrawRecipeContent(_s, _l, _ink, _muted) {
     if (!_has) {
         if (array_length(_l.sourceSlots) == 0 && array_length(_l.sourceGroups) == 0) {
             var _notice = JEI_Text(_uses ? "no_uses" : (_s.acquisitionsReady ? "acquisition_unknown" : "loading"));
-            JEI_UILabel(_x + 325 * _z, _y + 144 * _z, _notice, 2.12 * _z * _s.settings.font, 5, _muted);
+            JEI_UILabel(_x + 325 * _z, _y + 144 * _v, _notice, 2.12 * _v * _s.settings.font, 5, _muted);
         }
         return;
     }

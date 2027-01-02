@@ -70,6 +70,7 @@ function JEI_Init(_s) {
     _s.hiddenCount = 0;
     _s.dragTarget = "";
     _s.positioned = false;
+    _s.lookupOrigin = undefined;
     _s.x = 0;
     _s.y = 0;
     _s.offsetX = 0;
@@ -92,7 +93,7 @@ function JEI_Init(_s) {
     _s.catalogSurface = undefined;
     _s.backdrop = noone;
     _s.nativeSlotObserver = noone;
-    _s.nativeSlotShortcut = "";
+    _s.nativeSlotShortcut = undefined;
     _s.pendingCatalogShortcut = undefined;
     _s.byItem = {};
     _s.acquisitions = {};
@@ -127,10 +128,13 @@ function JEI_State() {
 }
 
 function JEI_ItemRow(_id) {
-    if (JEI_IsBlueprint(_id)) return JEI_BlueprintRow(_id);
-    if (JEI_IsRitual(_id)) return JEI_RitualRow(_id);
+    if (!JEI_Number(_id) || _id < 0) return undefined;
     var _db = variable_global_get("__DB_ITEM");
-    if (!JEI_Number(_id) || _id < 0 || _id >= array_length(_db)) return undefined;
+    if (_id >= array_length(_db)) {
+        if (_id >= JEI_BlueprintBase()) return JEI_BlueprintRow(_id);
+        if (_id >= JEI_VirtualBase()) return JEI_RitualRow(_id);
+        return undefined;
+    }
     var _row = _db[_id];
     if (!is_array(_row) || array_length(_row) <= 7) return undefined;
     return _row;
@@ -360,9 +364,7 @@ function JEI_Fit(_text, _chars) {
 
 function JEI_Icon(_id, _x, _y, _size, _blueprint = false) {
     var _row = JEI_ItemRow(_id);
-    if (is_undefined(_row) || is_undefined(_row[5]) || !sprite_exists(_row[5])) return;
-    var _sprite = _row[5];
-    JEI_SpriteIcon(_sprite, _x, _y, _size, _blueprint);
+    if (!is_undefined(_row)) JEI_SpriteIcon(_row[5], _x, _y, _size, _blueprint);
 }
 
 function JEI_SpriteIcon(_sprite, _x, _y, _size, _blueprint = false) {

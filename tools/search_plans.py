@@ -42,7 +42,15 @@ def attach_search_plans(folder, manifest, decoded, data):
     column = manifest["fields"].index("items")
     for base, index in profiles["sets"].items():
         rows, words, checks = profiles["plans"][index]
-        signature, first, *_ = manifest["bases"][base]
+        if base in manifest["bases"]:
+            signature, first, *_ = manifest["bases"][base]
+        else:
+            # A complete modded catalog has no reusable recipe template.
+            # Only its verified numeric prefix may use the search plan.
+            signature = base
+            key_block = manifest["sets"][signature][manifest["fields"].index("itemKeys")]
+            keys = json.loads(decoded[key_block][:-1])
+            first = min(pos for key, pos in keys.items() if "@" in key)
         ids = json.loads(decoded[manifest["sets"][signature][column]][:-1])
         native = [i for i in ids if i < first]
         if native != [row[0] for row in rows] or ids[:len(rows)] != native:

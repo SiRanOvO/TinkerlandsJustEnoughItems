@@ -6,7 +6,7 @@ Browse items, recipes, uses, and acquisition sources inside the Tinkerlands inve
 
 ## Installation
 
-Download `Just_Enough_Items_1.11.1.zip` from [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest). Put the ZIP directly in the game's `mods` folder and restart. Remove the older JEI ZIP when upgrading.
+Download `Just_Enough_Items_1.12.1.zip` from [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest). Put the ZIP directly in the game's `mods` folder and restart. Remove the older JEI ZIP when upgrading.
 
 The mod interface is available in Simplified Chinese and English. Item and crafting station names follow the game's current language.
 
@@ -21,7 +21,7 @@ JEI works on its own. With a compatible Storage installed, its items, recipes an
 | View recipes or sources | Left-click a list item, or hover and press `R`. |
 | View uses | Right-click a list item, or hover and press `U`. |
 | Search and browse | `Ctrl+F` focuses search. Use the mouse wheel, the arrows, or `Page Up` / `Page Down` to turn pages. |
-| Toggle the list | Press `Ctrl+O` with the inventory open. The mod remembers your choice. |
+| Toggle the list | Press `Ctrl+O` with the inventory open. The mod remembers your choice. With the list hidden, hover over an item and press `R` or `U`. |
 | Close details or open settings | Press `Esc` to close details or settings. Click the tool icon beside search for settings. |
 
 Press `Esc` to close settings and keep your inventory open. You can also click the search field to start typing or click an item on the left to view its recipes or uses. JEI remembers your developer mode setting. Cheat mode starts off each time you enter a world.

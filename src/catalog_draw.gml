@@ -26,10 +26,13 @@ function JEI_DrawCatalogGrid(_s, _l, _cream) {
     if (_count <= 0) return;
     var _z = _l.catalogScale; var _x = _l.grid[0]; var _y = _l.grid[1]; var _slot = _l.slot;
     if (_s.hover >= 0 || _s.detailOpen) {
-        for (var _i = 0; _i < _count; _i++) {
-            var _id = _s.filtered[_first + _i];
-            var _selected = _s.detailOpen && _s.selected == _id;
-            if (!_selected && _s.hover != _id) continue;
+        // Only the selected and hovered IDs can need a mark on this page.
+        for (var _mark = 0; _mark < 2; _mark++) {
+            var _selected = _mark == 0;
+            var _id = _selected ? _s.selected : _s.hover;
+            if (_id < 0 || (_selected ? !_s.detailOpen : _s.detailOpen && _id == _s.selected)) continue;
+            var _i = array_get_index(_s.filtered, _id, _first) - _first;
+            if (_i < 0 || _i >= _count) continue;
             var _pos = JEI_CatalogSlotPosition(_l, _i);
             var _left = _x + _pos[0]; var _top = _y + _pos[1];
             if (_selected)

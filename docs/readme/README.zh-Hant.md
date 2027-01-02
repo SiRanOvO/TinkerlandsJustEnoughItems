@@ -6,7 +6,7 @@
 
 ## 安裝
 
-從[GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest)下載 `Just_Enough_Items_1.11.1.zip`，將 ZIP 原樣放入遊戲的 `mods` 資料夾，然後重新啟動遊戲。升級時請移除舊版 JEI ZIP。
+從[GitHub Releases](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems/releases/latest)下載 `Just_Enough_Items_1.12.1.zip`，將 ZIP 原樣放入遊戲的 `mods` 資料夾，然後重新啟動遊戲。升級時請移除舊版 JEI ZIP。
 
 模組介面提供簡體中文和英文，物品與工作站名稱沿用遊戲目前的語言。
 
@@ -19,7 +19,7 @@ JEI 可以單獨使用。若同時安裝相容的 Storage，倉庫物品、配�
 | 查看配方或取得途徑 | 左鍵點選列表物品，或將游標移到物品上並按 `R`。 |
 | 查看用途 | 右鍵點選列表物品，或將游標移到物品上並按 `U`。 |
 | 搜尋與翻頁 | 用 `Ctrl+F` 聚焦搜尋欄。使用滾輪、翻頁箭頭或 `Page Up` / `Page Down` 翻頁。 |
-| 顯示或隱藏列表 | 開啟物品欄後按 `Ctrl+O` 切換。模組會記住上次的選擇。 |
+| 顯示或隱藏列表 | 開啟物品欄後按 `Ctrl+O` 切換。模組會記住上次的選擇。 隱藏列表時仍可將游標移到物品上，按 `R` 或 `U` 查詢。 |
 | 關閉詳細資料或開啟設定 | 用 `Esc` 關閉詳細資料。點選搜尋欄旁的工具圖示開啟設定。 |
 
 按 `Esc` 可關閉設定並保留物品欄。也可以直接點選搜尋欄輸入，或點選左側物品查看配方或用途。JEI 會記住開發者模式的設定。每次進入世界時，作弊模式都會關閉。

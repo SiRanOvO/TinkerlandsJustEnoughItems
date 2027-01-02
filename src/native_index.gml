@@ -75,6 +75,9 @@ function JEI_BeginNativeIndex(_j, _tryBase = false) {
     }
     _j.hashJob.base = undefined;
     var _stamp = variable_struct_exists(_manifest,"identities") ? variable_struct_get(_manifest.identities,_j.nativeSignature) : undefined;
+    // An exact catalog with mod recipes cannot serve as an append-only base.
+    // Its search plan belongs only to the full validated signature.
+    if (!is_undefined(_entry) && is_undefined(_stamp)) _stamp = _j.nativeSignature;
     _j.nativeRead = {file:_file, offset:_info[0] + _info[1], fields:_manifest.fields,
         blocks:_manifest.blocks, entry:_entry, data:{}, at:0, searchBase:_stamp, translated:false,
         searchPlans:variable_struct_get(_manifest,"searchPlans")};
